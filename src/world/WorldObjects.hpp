@@ -18,15 +18,15 @@ enum class ItemType {
 };
 
 struct Platform {
-    float x = 0.0f;         // مرکز افقی سکو
-    float y = 0.0f;         // ارتفاع سطح بالایی سکو
+    float x = 0.0f;
+    float y = 0.0f;
     float halfWidth = 2.0f;
-    bool isPipe = false;    // لوله قارچ‌خوری که تا زمین امتداد دارد
+    bool isPipe = false;
 };
 
 struct QuestionBlock {
     float x = 0.0f;
-    float y = 0.0f;         // مرکز عمودی بلوک
+    float y = 0.0f;
     float halfW = 0.72f;
     float halfH = 0.42f;
     bool used = false;
@@ -44,7 +44,7 @@ struct FirewallGate {
     float switchX = 0.0f;
     float switchY = 0.0f;
     bool opened = false;
-    float openAnim = 0.0f; // 0 = بسته، 1 = کاملاً باز
+    float openAnim = 0.0f;
 };
 
 struct Collectible {
@@ -52,8 +52,9 @@ struct Collectible {
     Vec2 vel{0.0f, 0.0f};
     ItemType type = ItemType::Coin;
     bool collected = false;
-    bool floating = false; // سکه‌های معلق در هوا ثابت می‌مانند
+    bool floating = false;
     float bobPhase = 0.0f;
+    float timeLeft = -1.0f; // < 0 یعنی دائمی؛ > 0 برای چیپ سلاح افتاده (۵ ثانیه فرصت بازیابی)
 };
 
 struct WorldEvent {
@@ -73,20 +74,12 @@ public:
     WorldObjects() = default;
 
     void reset(int seed = 42);
-
-    // تولید خودکار سکوها، بلوک‌های [?]، دروازه‌ها و آیتم‌ها پیش از رسیدن بازیکن
     void update(float dt, float focusX, const Terrain& terrain);
 
-    // آزاد کردن آیتم هنگام ضربه از پایین به بلوک [?]
     void hitQuestionBlock(QuestionBlock& block, std::vector<WorldEvent>& outEvents);
-
-    // فعال کردن کلید دروازه
     void openGate(FirewallGate& gate, std::vector<WorldEvent>& outEvents);
+    void spawnItem(Vec2 pos, Vec2 vel, ItemType type, bool floating = false, float lifeSeconds = -1.0f);
 
-    // تولید یک آیتم جدید (برای بلوک‌ها یا ریزش چیپ سلاح در فاز ۴)
-    void spawnItem(Vec2 pos, Vec2 vel, ItemType type, bool floating = false);
-
-    // مختصات لبه چپ نزدیک‌ترین دروازه بسته جلوی x (برای جلوگیری از عبور خودرو)
     float nearestClosedGateLeftX(float fromX) const;
 
     void render(Renderer& renderer, const Camera& cam, float elapsedTime) const;
@@ -106,8 +99,8 @@ private:
     uint32_t hashInt(int v) const;
 
     int seed_ = 42;
-    float nextChunkX_ = 20.0f;
-    float nextGateX_ = 88.0f;
+    float nextChunkX_ = 22.0f;
+    float nextGateX_ = 92.0f;
     int nextGateId_ = 1;
 
     std::vector<Platform> platforms_;

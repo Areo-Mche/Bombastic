@@ -1,8 +1,11 @@
 #include "core/Input.hpp"
 #include "core/Renderer.hpp"
 #include "core/Types.hpp"
+#include "entities/Enemy.hpp"
+#include "entities/Particle.hpp"
 #include "entities/Player.hpp"
 #include "entities/Vehicle.hpp"
+#include "entities/Weapon.hpp"
 #include "world/Terrain.hpp"
 #include "world/WorldObjects.hpp"
 
@@ -35,27 +38,6 @@ BOOL WINAPI consoleCtrlHandler(DWORD signal) {
     return FALSE;
 }
 
-struct TestBullet {
-    bombastic::Vec2 pos;
-    bombastic::Vec2 vel;
-    float life = 0.0f;
-};
-
-struct TestSpark {
-    bombastic::Vec2 pos;
-    bombastic::Vec2 vel;
-    float life = 0.0f;
-    char ch = '1';
-    bombastic::Color color;
-};
-
-struct FloatingToast {
-    bombastic::Vec2 pos;
-    std::string text;
-    bombastic::Color color;
-    float life = 1.4f;
-};
-
 std::string makeBar(float ratio, int len) {
     int filled = static_cast<int>(std::round(bombastic::clampVal(ratio, 0.0f, 1.0f) * len));
     std::string s;
@@ -83,43 +65,46 @@ int main() {
     }
 
     Terrain terrain;
-    terrain.setSeed(42);
-
     WorldObjects world;
-    world.reset(42);
-
     Vehicle rover;
-    rover.reset({2.0f, terrain.heightAt(2.0f) + 1.5f});
-
     Player player;
-    player.reset(rover);
-
+    WeaponSystem weapon;
+    EnemyManager enemies;
+    ParticleSystem particles;
     Camera camera;
-    camera.reset(rover.position());
 
-    float aimAngle = 0.15f;
-    float fireCooldown = 0.0f;
+    float aimAngle = 0.05f;
     float elapsed = 0.0f;
-    int score = 0;
-    int weaponLevel = 1;
+    int bonusScore = 0;
+    int comboCount = 0;
+    int comboMultiplier = 1;
+    float comboTimer = 0.0f;
+    float outOfFuelTimer = 10.0f;
+    bool gameOver = false;
+    std::string gameOverReason;
 
-    std::vector<TestBullet> bullets;
-    std::vector<TestSpark> sparks;
-    std::vector<FloatingToast> toasts;
-    std::vector<WorldEvent> events;
+    auto startNewRun = [&]() {
+        terrain.setSeed(42);
+        world.reset(42);
+        rover.reset({2.0f, terrain.heightAt(2.0f) + 1.65f});
+        player.reset(rover);
+        weapon.reset();
+        enemies.reset(42);
+        particles.clear();
+        camera.reset(rover.position());
 
-    auto spawnBurst = [&](Vec2 origin, Color c0, Color c1, int count) {
-        for (int i = 0; i < count; ++i) {
-            float ang = (2.0f * PI * static_cast<float>(i)) / static_cast<float>(count);
-            sparks.push_back({
-                origin,
-                Vec2{std::cos(ang), std::sin(ang)} * (5.5f + static_cast<float>(i % 3) * 2.0f),
-                0.38f,
-                (i % 2 == 0) ? '0' : '1',
-                (i % 2 == 0) ? c0 : c1
-            });
-        }
+        aimAngle = 0.05f;
+        bonusScore = 0;
+        comboCount = 0;
+        comboMultiplier = 1;
+        comboTimer = 0.0f;
+        outOfFuelTimer = 10.0f;
+        gameOver = false;
+        gameOverReason.clear();
     };
+
+    startNewRun();
+    std::vector<WorldEvent> events;
 
     using Clock = std::chrono::steady_clock;
     auto prevTime = Clock::now();
@@ -158,33 +143,28 @@ int main() {
                 renderer.toggleRenderMode();
             }
 
-            // ریست سریع برای تست
-            if (input.justPressed(Key::Enter)) {
-                world.reset(42);
-                rover.reset({2.0f, terrain.heightAt(2.0f) + 1.5f});
-                player.reset(rover);
-                camera.reset(rover.position());
-                bullets.clear();
-                sparks.clear();
-                toasts.clear();
-                score = 0;
-                weaponLevel = 1;
+            if (gameOver) {
+                if (input.justPressed(Key::Enter) || input.justPressed(Key::R)) {
+                    startNewRun();
+                }
+                continue;
             }
 
-            // ۱. آپدیت آبجکت‌های جهان (سکوها، بلوک‌های [?]، دروازه‌ها و آیتم‌ها)
+            // ۱. آپدیت جهان
             float focusX = std::max(rover.position().x, player.position().x);
             world.update(fdt, focusX, terrain);
 
-            // ۲. آپدیت فیزیک خودرو (فقط وقتی بازیکن داخلش است گاز/ترمز می‌گیرد)
-            float barrierX = world.nearestClosedGateLeftX(rover.position().x);
+            // ۲. آپدیت فیزیک خودرو (ترکیب دیوار دروازه بسته و محدوده آرنای مینی‌باس)
+            float barrierX = std::min(world.nearestClosedGateLeftX(rover.position().x),
+                                      enemies.bossArenaBarrierX());
             bool driving = player.isInVehicle();
             float impact = rover.update(fdt, terrain, driving && input.isDown(Key::D),
                                         driving && input.isDown(Key::A), driving, barrierX);
-            if (impact > 0.15f) {
-                camera.addShake(clampVal(impact * 1.4f, 0.5f, 2.5f), 0.18f);
+            if (impact > 0.25f) {
+                camera.addShake(clampVal(impact * 1.1f, 0.35f, 1.8f), 0.14f);
             }
 
-            // ۳. آپدیت بازیکن (مدیریت پیاده/سوار شدن E، پرش قارچ‌خور، کلید دروازه و تعمیر R)
+            // ۳. آپدیت بازیکن قارچ‌خور
             PlayerInput pin{};
             pin.moveLeft = input.isDown(Key::A);
             pin.moveRight = input.isDown(Key::D);
@@ -197,34 +177,23 @@ int main() {
             player.update(fdt, pin, terrain, world, rover, events);
 
             for (const auto& ev : events) {
-                score += ev.scoreDelta;
+                bonusScore += ev.scoreDelta;
                 if (ev.weaponDelta > 0) {
-                    weaponLevel = clampVal(weaponLevel + ev.weaponDelta, 1, 5);
+                    weapon.upgrade();
                 }
-                toasts.push_back({ev.worldPos + Vec2{0.0f, 0.7f}, ev.message, ev.color, 1.35f});
+                particles.spawnFloatingText(ev.worldPos + Vec2{0.0f, 0.8f}, ev.message, ev.color, 1.3f);
                 if (ev.gateOpened) {
-                    camera.addShake(1.6f, 0.25f);
-                    spawnBurst(ev.worldPos, Palette::NeonGreen, Palette::NeonCyan, 12);
-                } else {
-                    spawnBurst(ev.worldPos, ev.color, Palette::White, 6);
+                    camera.addShake(1.5f, 0.22f);
+                    particles.spawnExplosion(ev.worldPos, Palette::NeonGreen, Palette::NeonCyan, 12, 8.0f);
                 }
             }
 
-            // بازیابی امن از سقوط در دره در حالت تست فاز ۳ (در فاز ۵ تبدیل به Game Over می‌شود)
-            if (rover.fellInVoid() || player.fellInVoid()) {
-                float safeX = std::max(2.0f, std::min(rover.position().x, player.position().x) - 10.0f);
-                rover.reset({safeX, terrain.heightAt(safeX) + 1.8f});
-                player.reset(rover);
-                camera.addShake(2.2f, 0.25f);
-                toasts.push_back({rover.position() + Vec2{0.0f, 2.0f}, "VOID RESPAWN (TEST MODE)", Palette::NeonRed, 1.4f});
-            }
-
-            // ۴. دوربین نرم: وقتی سواریم ماشین را و وقتی پیاده‌ایم کاراکتر را دنبال می‌کند
+            // ۴. دوربین نرم و بدون لرزش
             Vec2 camTarget = player.isInVehicle() ? rover.position() : player.centerWorldPos();
             Vec2 camVel = player.isInVehicle() ? rover.velocity() : player.velocity();
             camera.update(camTarget, camVel, fdt);
 
-            // ۵. نشانه‌گیری برجک یا سلاح دستی بازیکن با ماوس یا کلیدهای جهت‌دار
+            // ۵. نشانه‌گیری برجک / سلاح (ماوس یا کلیدهای جهت‌دار)
             const int w = renderer.width();
             const int h = renderer.height();
             Vec2 gunOrigin = player.weaponOriginWorldPos(rover);
@@ -241,55 +210,59 @@ int main() {
                 if (input.isDown(Key::Down) || input.isDown(Key::Right)) aimAngle -= aimRotSpeed * fdt;
             }
 
-            // ۶. شلیک سلاح (از برجک خودرو یا دست بازیکن پیاده) + لگد فیزیکی واقعی
-            fireCooldown = std::max(0.0f, fireCooldown - fdt);
+            // ۶. آپدیت سیستم ۵ سطحی سلاح Space Shooter + Recoil
             bool wantFire = input.isMouseLeftDown() || input.isDown(Key::J) || input.isDown(Key::Shift);
-            if (wantFire && fireCooldown <= 0.0f && !player.isRepairing()) {
-                fireCooldown = 0.14f;
-                Vec2 dir{std::cos(aimAngle), std::sin(aimAngle)};
-                Vec2 muzzle = gunOrigin + dir * (player.isInVehicle() ? 1.25f : 0.85f);
-                Vec2 inheritVel = player.isInVehicle() ? rover.velocity() * 0.35f : player.velocity() * 0.25f;
+            weapon.update(fdt, wantFire, aimAngle, comboMultiplier, terrain, rover, player, camera, particles);
 
-                bullets.push_back({muzzle, dir * 35.0f + inheritVel, 1.4f});
+            // ۷. آپدیت دشمنان، باس و برخوردها + کمبو و افت لول سلاح هنگام ضربه
+            CombatFeedback fb = enemies.update(fdt, focusX, comboMultiplier, terrain, world,
+                                               rover, player, weapon, camera, particles);
 
-                if (player.isInVehicle()) {
-                    rover.applyImpulse(dir * (-2.6f), gunOrigin);
-                } else {
-                    player.applyImpulse(dir * (-1.9f));
-                }
-                camera.addShake(0.55f, 0.07f);
-                spawnBurst(muzzle, Palette::NeonYellow, Palette::NeonCyan, 4);
-            }
-
-            // ۷. آپدیت تیرها، ذرات و پیام‌های شناور
-            for (auto& b : bullets) {
-                b.pos += b.vel * fdt;
-                b.life -= fdt;
-                if (!terrain.isPit(b.pos.x) && b.pos.y <= terrain.heightAt(b.pos.x)) {
-                    b.life = 0.0f;
-                    spawnBurst({b.pos.x, terrain.heightAt(b.pos.x) + 0.15f}, Palette::NeonOrange, Palette::NeonYellow, 4);
+            bonusScore += fb.scoreGained;
+            if (fb.kills > 0) {
+                comboCount += fb.kills;
+                comboTimer = 4.2f;
+                comboMultiplier = clampVal(1 + comboCount / 2, 1, 5);
+            } else if (comboTimer > 0.0f) {
+                comboTimer -= fdt;
+                if (comboTimer <= 0.0f) {
+                    comboCount = 0;
+                    comboMultiplier = 1;
                 }
             }
-            bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](const TestBullet& b) {
-                return b.life <= 0.0f;
-            }), bullets.end());
 
-            for (auto& s : sparks) {
-                s.pos += s.vel * fdt;
-                s.vel.y -= Config::GRAVITY * 0.55f * fdt;
-                s.life -= fdt;
+            if (fb.playerOrRoverHit) {
+                comboCount = 0;
+                comboMultiplier = 1;
+                comboTimer = 0.0f;
             }
-            sparks.erase(std::remove_if(sparks.begin(), sparks.end(), [](const TestSpark& s) {
-                return s.life <= 0.0f;
-            }), sparks.end());
 
-            for (auto& t : toasts) {
-                t.pos.y += 1.4f * fdt;
-                t.life -= fdt;
+            if (fb.dropWeaponChip && weapon.dropOneLevel()) {
+                // مجازات ریسک و پاداش: پرتاب چیپ سلاح با ۵ ثانیه فرصت بازیابی!
+                world.spawnItem(fb.chipDropPos + Vec2{0.0f, 0.5f},
+                                {player.facing() * (-2.8f), 7.2f}, ItemType::WeaponChip, false, 5.0f);
+                particles.spawnFloatingText(fb.chipDropPos + Vec2{0.0f, 1.4f},
+                                            "WEAPON DROPPED! GRAB +W+!", Palette::NeonMagenta, 1.6f);
             }
-            toasts.erase(std::remove_if(toasts.begin(), toasts.end(), [](const FloatingToast& t) {
-                return t.life <= 0.0f;
-            }), toasts.end());
+
+            particles.update(fdt);
+
+            // ۸. بررسی شرایط پایان بازی (Game Over)
+            if (player.isDead()) {
+                gameOver = true;
+                gameOverReason = "PLAYER HP DEPLETED!";
+            } else if (rover.fellInVoid() || player.fellInVoid()) {
+                gameOver = true;
+                gameOverReason = "FELL INTO DIGITAL VOID!";
+            } else if (rover.isOutOfFuel() && rover.velocity().length() < 0.4f) {
+                outOfFuelTimer -= fdt;
+                if (outOfFuelTimer <= 0.0f) {
+                    gameOver = true;
+                    gameOverReason = "ROVER OUT OF FUEL!";
+                }
+            } else {
+                outOfFuelTimer = 10.0f;
+            }
         }
 
         // -------------------- رندر فریم --------------------
@@ -298,95 +271,112 @@ int main() {
         const int w = renderer.width();
         const int h = renderer.height();
 
-        // ۱. زمین و تپه‌های بی‌نهایت
+        // ۱. زمین و تپه‌های تمیز و بدون لرزش
         terrain.render(renderer, camera, elapsed);
 
         // ۲. سکوها، بلوک‌های [?]، دروازه‌ها و آیتم‌ها
         world.render(renderer, camera, elapsed);
 
-        // ۳. خط نشانه‌گیری
-        Vec2 gunWorld = player.weaponOriginWorldPos(rover);
-        Vec2 aimTargetWorld = gunWorld + Vec2{std::cos(aimAngle), std::sin(aimAngle)} * 7.0f;
-        int gx = 0, gy = 0, ax = 0, ay = 0;
-        camera.worldToScreen(gunWorld, w, h, gx, gy);
-        camera.worldToScreen(aimTargetWorld, w, h, ax, ay);
-        if (input.isMouseActive()) {
-            ax = input.mouseX();
-            ay = clampVal(input.mouseY(), Config::HUD_HEIGHT, h - 1);
-        }
-        renderer.drawLine(gx, gy, ax, ay, '.', Palette::GrayDark, false);
-
-        // ۴. خودرو و بازیکن
+        // ۳. خودروی بزرگ و کاراکتر قارچ‌خور
         rover.render(renderer, camera, aimAngle, player.isInVehicle());
         player.render(renderer, camera, aimAngle, rover);
 
-        // ۵. تیرها، ذرات باینری و پیام‌های شناور
-        for (const auto& b : bullets) {
-            int bx = 0, by = 0;
-            camera.worldToScreen(b.pos, w, h, bx, by);
-            if (by >= Config::HUD_HEIGHT) {
-                renderer.putCharOverlay(bx, by, '*', Palette::NeonYellow, true, false);
-            }
-        }
-        for (const auto& s : sparks) {
-            int sx = 0, sy = 0;
-            camera.worldToScreen(s.pos, w, h, sx, sy);
-            if (sy >= Config::HUD_HEIGHT) {
-                renderer.putCharOverlay(sx, sy, s.ch, s.color, true, false);
-            }
-        }
-        for (const auto& t : toasts) {
-            int tx = 0, ty = 0;
-            camera.worldToScreen(t.pos, w, h, tx, ty);
-            if (ty >= Config::HUD_HEIGHT) {
-                renderer.drawTextOverlay(tx - static_cast<int>(t.text.size()) / 2, ty, t.text, t.color, true, true);
-            }
-        }
+        // ۴. دشمنان و مینی‌باس
+        enemies.render(renderer, camera, elapsed);
 
-        // ۶. نشانه‌گر هدف (Crosshair)
-        if (ay >= Config::HUD_HEIGHT) {
-            renderer.putCharOverlay(ax, ay, '+', Palette::NeonMagenta, true, false);
+        // ۵. تیرهای واضح Space Shooter، لیزر و ذرات انفجار
+        weapon.render(renderer, camera, elapsed);
+        particles.render(renderer, camera);
+
+        // ۶. نشانه‌گر هدف تمیز (Crosshair بدون خط نقطه‌چین شلوغ روی صفحه)
+        Vec2 gunWorld = player.weaponOriginWorldPos(rover);
+        int ax = 0, ay = 0;
+        if (input.isMouseActive()) {
+            ax = input.mouseX();
+            ay = clampVal(input.mouseY(), Config::HUD_HEIGHT, h - 1);
+        } else {
+            Vec2 aimWorld = gunWorld + Vec2{std::cos(aimAngle), std::sin(aimAngle)} * 8.0f;
+            camera.worldToScreen(aimWorld, w, h, ax, ay);
+        }
+        if (ay >= Config::HUD_HEIGHT && ay < h) {
+            renderer.putCharOverlay(ax, ay, '+', Palette::NeonYellow, true, false);
             renderer.putCharOverlay(ax - 1, ay, '-', Palette::NeonMagenta, false, false);
             renderer.putCharOverlay(ax + 1, ay, '-', Palette::NeonMagenta, false, false);
         }
 
-        // ۷. نوار HUD بالای صفحه
+        // ۷. نوار جان مینی‌باس (فقط هنگام نبرد با CORE-BREAKER)
+        if (enemies.isBossActive()) {
+            int barW = std::min(36, std::max(12, w - 30));
+            std::string bossStr = " BOSS CORE-BREAKER " + makeBar(enemies.bossHpRatio(), barW) + " ";
+            int bx = std::max(0, (w - static_cast<int>(bossStr.size())) / 2);
+            renderer.drawText(bx, Config::HUD_HEIGHT, bossStr, Palette::NeonMagenta, Color{30, 6, 24}, true, true);
+        }
+
+        // هشدار شمارش معکوس اتمام سوخت
+        if (!gameOver && rover.isOutOfFuel() && rover.velocity().length() < 0.4f) {
+            std::ostringstream fuelWarn;
+            fuelWarn << " [!] OUT OF FUEL! FIND [F] ON FOOT IN " << std::fixed << std::setprecision(1) << outOfFuelTimer << "s ";
+            std::string fw = fuelWarn.str();
+            renderer.drawText(std::max(0, (w - static_cast<int>(fw.size())) / 2),
+                              Config::HUD_HEIGHT + 1, fw, Palette::NeonYellow, Color{55, 10, 10}, true, true);
+        }
+
+        // ۸. نوار HUD تمیز و مرتب بالای صفحه
         renderer.fillRect(0, 0, w, Config::HUD_HEIGHT, ' ', Palette::White, Palette::HudBg, false, true);
         for (int x = 0; x < w; ++x) {
             renderer.putCell(x, Config::HUD_HEIGHT - 1, '-', Palette::HudBorder, Palette::HudBg, false, true);
         }
 
         int cx = 1;
-        std::string badge = player.isInVehicle() ? "[ROVER] " : "[FOOT]  ";
-        renderer.drawText(cx, 0, badge, player.isInVehicle() ? Palette::NeonCyan : Palette::NeonMagenta, Palette::HudBg, true, true);
-        cx += static_cast<int>(badge.size());
+        std::string modeBadge = player.isInVehicle() ? "[ROVER] " : "[MARIO] ";
+        renderer.drawText(cx, 0, modeBadge, player.isInVehicle() ? Palette::NeonGreen : Palette::NeonRed, Palette::HudBg, true, true);
+        cx += static_cast<int>(modeBadge.size());
 
-        std::string hpStr = "HP:" + makeBar(player.hp() / player.maxHp(), 6) + " ";
+        std::string hpStr = "LIFE:" + makeBar(player.hp() / player.maxHp(), 5) + " ";
         renderer.drawText(cx, 0, hpStr, Palette::NeonGreen, Palette::HudBg, true, true);
         cx += static_cast<int>(hpStr.size());
 
-        std::string hullStr = "HULL:" + makeBar(rover.hull() / rover.maxHull(), 6) + " ";
-        renderer.drawText(cx, 0, hullStr, (rover.hull() < 35.0f) ? Palette::NeonRed : Palette::NeonOrange, Palette::HudBg, true, true);
+        std::string hullStr = "HULL:" + makeBar(rover.hull() / rover.maxHull(), 5) + " ";
+        renderer.drawText(cx, 0, hullStr, (rover.hull() < 35.0f) ? Palette::NeonRed : Palette::NeonCyan, Palette::HudBg, true, true);
         cx += static_cast<int>(hullStr.size());
 
-        std::string fuelStr = "FUEL:" + makeBar(rover.fuel() / rover.maxFuel(), 6) + " ";
+        std::string fuelStr = "FUEL:" + makeBar(rover.fuel() / rover.maxFuel(), 5) + " ";
         renderer.drawText(cx, 0, fuelStr, (rover.fuel() < 25.0f) ? Palette::NeonRed : Palette::NeonYellow, Palette::HudBg, true, true);
         cx += static_cast<int>(fuelStr.size());
 
-        int totalScore = score + static_cast<int>(rover.maxDistanceReached()) * 10;
-        std::ostringstream stats;
-        stats << "WPN:Lv" << weaponLevel
-              << " | WRENCH:" << player.wrenches()
-              << " | DIST:" << std::setw(4) << static_cast<int>(rover.maxDistanceReached()) << "m"
-              << " | SCORE:" << std::setw(6) << totalScore
-              << " | FPS:" << std::setw(2) << currentFps
-              << " | " << (renderer.renderMode() == RenderMode::Hybrid ? "HYBRID" : "0/1");
-        renderer.drawText(cx, 0, stats.str(), Palette::White, Palette::HudBg, false, true);
+        int totalScore = bonusScore + static_cast<int>(rover.maxDistanceReached()) * 10;
+        std::ostringstream topRight;
+        topRight << "WPN:Lv" << weapon.level() << "(" << weapon.levelName() << ")"
+                 << " | x" << comboMultiplier
+                 << " | WR:" << player.wrenches()
+                 << " | " << static_cast<int>(rover.maxDistanceReached()) << "m"
+                 << " | SCORE:" << std::setw(6) << std::setfill('0') << totalScore;
+        renderer.drawText(cx, 0, topRight.str(), Palette::White, Palette::HudBg, true, true);
 
-        std::string controls = player.isInVehicle()
-            ? " [A/D] Drive/AirTilt | [E] Exit Rover (Mario Mode) | [Mouse/Arrows] Aim | [L-Click/J] Shoot | [B] 0/1 Pure | [ESC] Exit"
-            : " [A/D] Run | [Space/W] Jump (Hit [?] & [SWITCH]) | [E] Board Rover | [Hold R] Repair/Flip Rover | [L-Click/J] Shoot | [B] 0/1";
-        renderer.drawText(0, 1, controls, Palette::GrayDim, Palette::HudBg, false, true);
+        std::ostringstream line2;
+        line2 << " [A/D] Brake-Stop/Drive | [E] Exit/Board | [Space/W] Jump | [R] Repair | [L-Click/J] Shoot | [B] 0/1 Mode | FPS:" << currentFps;
+        if (weapon.level() == 5) {
+            line2 << " | HEAT:" << makeBar(weapon.heat(), 6) << (weapon.isOverheated() ? " OVERHEAT!" : "");
+        }
+        renderer.drawText(0, 1, line2.str(), Palette::GrayDim, Palette::HudBg, false, true);
+
+        // ۹. صفحه تمیز Game Over
+        if (gameOver) {
+            int boxW = 46;
+            int boxH = 9;
+            int bx = std::max(0, (w - boxW) / 2);
+            int by = std::max(Config::HUD_HEIGHT + 1, (h - boxH) / 2);
+            renderer.drawBox(bx, by, boxW, boxH, Palette::NeonRed, Color{14, 4, 8}, true, true);
+            renderer.drawText(bx + 15, by + 1, "=== GAME OVER ===", Palette::NeonRed, Color{14, 4, 8}, true, true);
+            renderer.drawText(bx + std::max(2, (boxW - static_cast<int>(gameOverReason.size())) / 2),
+                              by + 3, gameOverReason, Palette::NeonYellow, Color{14, 4, 8}, true, true);
+            std::ostringstream finalStats;
+            finalStats << "SCORE: " << totalScore << "   |   DIST: " << static_cast<int>(rover.maxDistanceReached()) << "m";
+            std::string fs = finalStats.str();
+            renderer.drawText(bx + std::max(2, (boxW - static_cast<int>(fs.size())) / 2),
+                              by + 5, fs, Palette::NeonGreen, Color{14, 4, 8}, true, true);
+            renderer.drawText(bx + 7, by + 7, "[ENTER / R] PLAY AGAIN   |   [ESC] EXIT", Palette::White, Color{14, 4, 8}, true, true);
+        }
 
         renderer.present();
 

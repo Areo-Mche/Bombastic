@@ -15,8 +15,8 @@ struct PlayerInput {
     bool moveRight = false;
     bool jumpPressed = false;
     bool jumpHeld = false;
-    bool toggleVehicle = false; // کلید E
-    bool holdRepair = false;    // کلید R
+    bool toggleVehicle = false;
+    bool holdRepair = false;
 };
 
 class Player {
@@ -29,10 +29,10 @@ public:
                 WorldObjects& world, Vehicle& vehicle, std::vector<WorldEvent>& outEvents);
 
     void applyImpulse(Vec2 impulse);
-    void damage(float amount);
+    bool takeDamage(float amount); // true اگر واقعاً آسیب وارد شد (ضدضربه نبود)
     void heal(float amount);
     void addWrench(int count = 1);
-    void bounceFromStomp(float bounceVelY = 10.5f);
+    void bounceFromStomp(float bounceVelY = 11.2f);
 
     void render(Renderer& renderer, const Camera& cam, float aimAngleRad, const Vehicle& vehicle) const;
 
@@ -40,11 +40,12 @@ public:
     bool isGrounded() const { return grounded_; }
     bool isNearVehicle() const { return nearVehicle_; }
     bool isRepairing() const { return isRepairing_; }
+    bool isInvulnerable() const { return invulnTimer_ > 0.0f; }
     float repairProgress() const { return repairProgress_; }
 
     Vec2 position() const { return pos_; }
     Vec2 velocity() const { return vel_; }
-    Vec2 centerWorldPos() const { return {pos_.x, pos_.y + HEIGHT * 0.55f}; }
+    Vec2 centerWorldPos() const { return {pos_.x, pos_.y + HEIGHT * 0.50f}; }
     Vec2 weaponOriginWorldPos(const Vehicle& vehicle) const;
 
     float hp() const { return hp_; }
@@ -54,8 +55,8 @@ public:
     int wrenches() const { return wrenches_; }
     int facing() const { return facing_; }
 
-    static constexpr float HALF_WIDTH = 0.42f;
-    static constexpr float HEIGHT = 1.30f;
+    static constexpr float HALF_WIDTH = 0.58f;
+    static constexpr float HEIGHT = 1.75f;
 
 private:
     void collectNearbyItems(Vec2 collectorCenter, float radius, bool onFootBonus,

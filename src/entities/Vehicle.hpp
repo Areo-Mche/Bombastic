@@ -4,25 +4,16 @@
 #include "core/Types.hpp"
 #include "world/Terrain.hpp"
 
-#include <vector>
-
 namespace bombastic {
 
 struct Wheel {
     Vec2 localMount{0.0f, 0.0f};
     Vec2 worldPos{0.0f, 0.0f};
-    float radius = 0.42f;
-    float restLength = 0.56f;
+    float radius = 0.62f;
+    float restLength = 0.58f;
     float compression = 0.0f;
     float spinAngle = 0.0f;
     bool grounded = false;
-};
-
-struct ExhaustPuff {
-    Vec2 pos;
-    Vec2 vel;
-    float life = 0.0f;
-    char ch = '0';
 };
 
 class Vehicle {
@@ -31,13 +22,14 @@ public:
 
     void reset(Vec2 startPos);
 
-    // به‌روزرسانی فیزیک شاسی، دو چرخ فنربندی‌شده، سوخت، واژگونی و برخورد با دروازه بسته
+    // به‌روزرسانی فیزیک با ترمز ایست کامل روی شیب و حالت Settled بدون لرزش
     float update(float dt, const Terrain& terrain, bool gasInput, bool brakeInput,
                  bool hasDriver, float barrierX = 1e9f);
 
     void applyImpulse(Vec2 impulse, Vec2 worldPoint);
     void repairAndFlip(const Terrain& terrain, float hullRestore = 55.0f);
     void addFuel(float amount);
+    void healHull(float amount);
     void damage(float amount);
 
     void render(Renderer& renderer, const Camera& cam, float aimAngleRad, bool hasDriver) const;
@@ -49,7 +41,6 @@ public:
 
     Vec2 turretWorldPos() const;
     Vec2 seatWorldPos() const;
-    Vec2 exhaustWorldPos() const;
 
     float fuel() const { return fuel_; }
     float maxFuel() const { return maxFuel_; }
@@ -76,7 +67,7 @@ private:
     float angVel_ = 0.0f;
 
     float mass_ = 1.0f;
-    float inertia_ = 1.48f;
+    float inertia_ = 1.75f;
 
     Wheel rearWheel_;
     Wheel frontWheel_;
@@ -88,10 +79,9 @@ private:
 
     float flipTimer_ = 0.0f;
     bool isFlipped_ = false;
+    float brakeHoldTimer_ = 0.0f; // تاخیر مکث کامل قبل از دنده عقب
+    bool settled_ = false;        // قفل ضد لرزش در حالت ایستاده کامل
     float maxDistance_ = 0.0f;
-
-    float exhaustTimer_ = 0.0f;
-    std::vector<ExhaustPuff> exhaustPuffs_;
 };
 
 } // namespace bombastic

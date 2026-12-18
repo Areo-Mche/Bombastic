@@ -94,37 +94,36 @@ struct Color {
     }
 };
 
-// پالت رنگی دارک و نئون با خوانایی بالا برای ترمینال
+// پالت مشکی خالص و نئون پرکنتراست (الهام‌گرفته از ظاهر تمیز ترمینالی)
 namespace Palette {
-    constexpr Color SkyDark       {  9,  12,  24};
-    constexpr Color SkyDeep       { 14,  19,  38};
-    constexpr Color MountainFar   { 20,  28,  52};
-    constexpr Color HudBg         { 16,  20,  34};
-    constexpr Color HudBorder     { 48,  64, 102};
+    constexpr Color SkyDark       {  0,   0,   0};
+    constexpr Color SkyDeep       {  4,   8,   6};
+    constexpr Color HudBg         {  6,  10,   8};
+    constexpr Color HudBorder     { 28, 120,  62};
 
-    constexpr Color White         {235, 242, 255};
-    constexpr Color GrayDim       { 95, 110, 140};
-    constexpr Color GrayDark      { 45,  55,  78};
+    constexpr Color White         {240, 248, 255};
+    constexpr Color GrayDim       {110, 125, 130};
+    constexpr Color GrayDark      { 45,  55,  55};
 
-    constexpr Color NeonCyan      {  0, 240, 255};
-    constexpr Color NeonGreen     { 57, 255, 130};
-    constexpr Color BinaryGreen   { 32, 185,  95};
-    constexpr Color NeonMagenta   {255,  50, 180};
-    constexpr Color NeonYellow    {255, 225,  60};
-    constexpr Color NeonOrange    {255, 130,  35};
-    constexpr Color NeonRed       {255,  55,  75};
+    constexpr Color NeonCyan      {  0, 245, 255};
+    constexpr Color NeonGreen     { 40, 255,  95};
+    constexpr Color BinaryGreen   { 28, 190,  72};
+    constexpr Color NeonMagenta   {255,  55, 190};
+    constexpr Color NeonYellow    {255, 230,  55};
+    constexpr Color NeonOrange    {255, 145,  30};
+    constexpr Color NeonRed       {255,  55,  70};
 
-    constexpr Color SoilTop       { 48, 225, 125};
-    constexpr Color SoilSurfaceBg { 15,  42,  35};
-    constexpr Color SoilBody      { 24, 115,  78};
-    constexpr Color SoilDeep      { 14,  54,  44};
-    constexpr Color VoidGlow      {165,  25,  95};
-    constexpr Color VoidBg        { 26,   8,  22};
+    constexpr Color SoilTop       { 55, 255, 110};
+    constexpr Color SoilSurfaceBg {  8,  34,  16};
+    constexpr Color SoilBody      { 28, 175,  70};
+    constexpr Color SoilDeep      { 14,  88,  38};
+    constexpr Color VoidGlow      {210,  35, 105};
+    constexpr Color VoidBg        { 22,   4,  14};
 }
 
 enum class RenderMode {
-    Hybrid,      // بافت زمین و پس‌زمینه 0/1 + کاراکترها و افکت‌های ASCII دقیق
-    PureBinary   // کل دنیای بازی صرفاً با کاراکترهای 0 و 1 و سایه‌زنی رنگی
+    Hybrid,      // پس‌زمینه مشکی خالص + زمین منظم 0/1 + کاراکتر و ماشین واضح
+    PureBinary   // کل دنیای بازی صرفاً با کاراکترهای 0 و 1
 };
 
 struct Cell {
@@ -147,21 +146,21 @@ namespace Config {
     constexpr float FIXED_DT = 1.0f / static_cast<float>(TARGET_FPS);
     constexpr float MAX_FRAME_DT = 0.05f;
     constexpr int HUD_HEIGHT = 3;
-    constexpr float GRAVITY = 22.0f;         // شتاب گرانش (متر بر مجذور ثانیه)
-    constexpr float CELLS_PER_METER_X = 4.0f; // نسبت عرض به ارتفاع سلول ترمینال ~ 1:2
+    constexpr float GRAVITY = 22.0f;
+    constexpr float CELLS_PER_METER_X = 4.0f;
     constexpr float CELLS_PER_METER_Y = 2.0f;
     constexpr const char* GAME_TITLE = "BOMBASTIC";
     constexpr const char* SAVE_FILE = "data/bombastic_scores.dat";
 }
 
-// دوربین ۲بعدی نرم با پیش‌بینی حرکت و لرزش صفحه (Screen Shake)
+// دوربین ۲بعدی کاملاً پایدار بدون لرزش در حالت ایستاده + Screen Shake کنترل‌شده
 struct Camera {
     float x = 0.0f;
     float y = 1.5f;
     float scaleX = Config::CELLS_PER_METER_X;
     float scaleY = Config::CELLS_PER_METER_Y;
-    float anchorXRatio = 0.32f; // قرارگیری خودرو در یک‌سوم چپ صفحه برای دید عالی جلو
-    float anchorYRatio = 0.64f;
+    float anchorXRatio = 0.30f;
+    float anchorYRatio = 0.66f;
 
     float shakeTimer = 0.0f;
     float shakeIntensity = 0.0f;
@@ -171,7 +170,7 @@ struct Camera {
 
     void reset(Vec2 target) {
         x = target.x + 2.0f;
-        y = target.y + 1.0f;
+        y = target.y + 1.4f;
         shakeTimer = 0.0f;
         shakeIntensity = 0.0f;
         shakeOffsetX = 0.0f;
@@ -184,15 +183,24 @@ struct Camera {
     }
 
     void update(Vec2 targetPos, Vec2 targetVel, float dt) {
-        float lookAheadX = clampVal(targetVel.x * 0.30f, -2.5f, 6.0f);
+        float lookAheadX = clampVal(targetVel.x * 0.28f, -2.0f, 5.5f);
         float goalX = targetPos.x + lookAheadX;
-        float goalY = targetPos.y + 1.1f + clampVal(targetVel.y * 0.08f, -1.2f, 2.0f);
+        float goalY = targetPos.y + 1.4f + clampVal(targetVel.y * 0.06f, -1.0f, 1.8f);
 
-        float smoothX = 1.0f - std::exp(-6.5f * dt);
-        float smoothY = 1.0f - std::exp(-4.5f * dt);
+        float smoothX = 1.0f - std::exp(-7.0f * dt);
+        float smoothY = 1.0f - std::exp(-5.0f * dt);
 
-        x += (goalX - x) * smoothX;
-        y += (goalY - y) * smoothY;
+        if (std::abs(goalX - x) < 0.02f && std::abs(targetVel.x) < 0.05f) {
+            x = goalX;
+        } else {
+            x += (goalX - x) * smoothX;
+        }
+
+        if (std::abs(goalY - y) < 0.02f && std::abs(targetVel.y) < 0.05f) {
+            y = goalY;
+        } else {
+            y += (goalY - y) * smoothY;
+        }
 
         if (shakeTimer > 0.0f) {
             shakeTimer = std::max(0.0f, shakeTimer - dt);
@@ -201,9 +209,9 @@ struct Camera {
             shakeSeed = shakeSeed * 1664525u + 1013904223u;
             float ry = (static_cast<float>((shakeSeed >> 8) & 0xFF) / 127.5f) - 1.0f;
 
-            float fade = clampVal(shakeTimer * 4.0f, 0.0f, 1.0f);
+            float fade = clampVal(shakeTimer * 4.5f, 0.0f, 1.0f);
             shakeOffsetX = rx * shakeIntensity * fade;
-            shakeOffsetY = ry * shakeIntensity * 0.6f * fade;
+            shakeOffsetY = ry * shakeIntensity * 0.5f * fade;
             if (shakeTimer <= 0.0f) {
                 shakeIntensity = 0.0f;
                 shakeOffsetX = 0.0f;
@@ -212,7 +220,6 @@ struct Camera {
         }
     }
 
-    // تبدیل مختصات جهان (Y به سمت بالا) به مختصات سلول ترمینال (Y به سمت پایین)
     void worldToScreen(Vec2 worldPos, int screenW, int screenH, int& sx, int& sy) const {
         float playH = static_cast<float>(std::max(1, screenH - Config::HUD_HEIGHT));
         float fx = (worldPos.x - x) * scaleX + static_cast<float>(screenW) * anchorXRatio + shakeOffsetX;

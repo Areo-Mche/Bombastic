@@ -31,21 +31,17 @@ public:
 
     void reset(Vec2 startPos);
 
-    // به‌روزرسانی فیزیک شاسی، دو چرخ فنربندی‌شده، سوخت و واژگونی
-    // خروجی: شدت ضربه برخورد (برای اعمال لرزش دوربین)
-    float update(float dt, const Terrain& terrain, bool gasInput, bool brakeInput, bool hasDriver);
+    // به‌روزرسانی فیزیک شاسی، دو چرخ فنربندی‌شده، سوخت، واژگونی و برخورد با دروازه بسته
+    float update(float dt, const Terrain& terrain, bool gasInput, bool brakeInput,
+                 bool hasDriver, float barrierX = 1e9f);
 
-    // اعمال ضربه فیزیکی (مثل لگد سلاح / Recoil یا انفجار) در یک نقطه جهانی
     void applyImpulse(Vec2 impulse, Vec2 worldPoint);
-
-    // تعمیر و برگرداندن خودرو (در فاز ۳ توسط بازیکن پیاده با کلید R انجام می‌شود)
-    void repairAndFlip(const Terrain& terrain, float hullRestore = 50.0f);
+    void repairAndFlip(const Terrain& terrain, float hullRestore = 55.0f);
     void addFuel(float amount);
     void damage(float amount);
 
     void render(Renderer& renderer, const Camera& cam, float aimAngleRad, bool hasDriver) const;
 
-    // دسترسی به وضعیت خودرو برای دوربین، بازیکن، سلاح و HUD
     Vec2 position() const { return pos_; }
     Vec2 velocity() const { return vel_; }
     float angle() const { return angle_; }
@@ -71,7 +67,7 @@ public:
 
 private:
     void stepPhysics(float subDt, const Terrain& terrain, bool gasInput, bool brakeInput,
-                     bool hasDriver, float& impactStrength);
+                     bool hasDriver, float barrierX, float& impactStrength);
     void updateWheelVisuals();
 
     Vec2 pos_{0.0f, 2.0f};

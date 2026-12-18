@@ -26,7 +26,6 @@ PitInfo Terrain::pitForSegment(float x) const {
     if (seg < 0) return info;
 
     float segStart = PIT_START_X + static_cast<float>(seg) * PIT_SEGMENT_LEN;
-    // جایگذاری قطعی دره در وسط هر سگمنت تا هیچ‌گاه با مرز سگمنت تداخل نکند
     uint32_t h = static_cast<uint32_t>((seg + 1) * 73856093 ^ (seed_ * 19349663));
     float offset = 62.0f + static_cast<float>(h % 32u);
 
@@ -37,15 +36,12 @@ PitInfo Terrain::pitForSegment(float x) const {
 }
 
 float Terrain::baseHillHeight(float x) const {
-    // دیواره محافظ سمت چپ نقطه شروع
     if (x < LEFT_WALL_X) {
         float d = LEFT_WALL_X - x;
         return d * d * 0.85f;
     }
 
-    // ناحیه شروع صاف برای رانندگی ایمن اولیه (0 تا 14 متر)
     float introBlend = smoothstep(10.0f, 24.0f, x);
-    // افزایش تدریجی شیب و هیجان تپه‌ها با پیشروی در بازی
     float difficulty = clampVal((x - 18.0f) / 520.0f, 0.0f, 1.0f);
     float phase = static_cast<float>(seed_) * 0.37f;
 
@@ -67,14 +63,14 @@ float Terrain::heightAt(float x) const {
     float leftEdge = pit.center - pit.halfWidth;
     float rightEdge = pit.center + pit.halfWidth;
 
-    // رمپ پرش ملایم درست قبل از لبه دره برای حس هیجان‌انگیز Hill Climb
+    // رمپ پرش ملایم قبل از لبه دره
     if (x > leftEdge - 9.0f && x < leftEdge + 0.2f) {
         float t = clampVal((x - (leftEdge - 9.0f)) / 9.0f, 0.0f, 1.0f);
         float ramp = std::sin(t * PI * 0.5f);
         h += ramp * ramp * 1.45f;
     }
 
-    // فرورفتگی عمیق دره دیجیتال با لبه‌های تند اما بدون ناپیوستگی عددی
+    // فرورفتگی عمیق دره دیجیتال
     if (x > leftEdge - 0.4f && x < rightEdge + 0.4f) {
         float leftDrop = smoothstep(leftEdge - 0.35f, leftEdge + 0.45f, x);
         float rightRise = 1.0f - smoothstep(rightEdge - 0.45f, rightEdge + 0.35f, x);
@@ -105,7 +101,6 @@ float Terrain::slopeAt(float x) const {
 
 Vec2 Terrain::normalAt(float x) const {
     float s = slopeAt(x);
-    // برای منحنی y(x)، بردار مماس (1, s) و بردار عمود به سمت بالا (-s, 1) است
     Vec2 n{-s, 1.0f};
     return n.normalized();
 }
@@ -115,34 +110,37 @@ void Terrain::render(Renderer& renderer, const Camera& cam, float elapsedTime) c
     const int h = renderer.height();
     const int hudH = Config::HUD_HEIGHT;
 
-    // ۱. ستاره‌های باینری دور (پارالاکس خیلی آهسته)
-    for (int i = 0; i < 42; ++i) {
-        float parallax = 0.08f + static_cast<float>(i % 3) * 0.05f;
-        float rawX = static_cast<float>(i * 43) - cam.x * cam.scaleX * parallax;
+    // ۱. ستاره‌های بسیار ظریف و خلوت فقط در بخش بالایی آسمان (بدون 0/1 شلوغ)
+    const int starBandH = std::max(1, (h - hudH) / 3);
+    for (int i = 0; i < 16; ++i) {
+        float parallax = 0.06f + static_cast<float>(i % 3) * 0.03f;
+        float rawX = static_cast<float>(i * 71 + 13) - cam.x * cam.scaleX * parallax;
         int sx = static_cast<int>(std::fmod(rawX, static_cast<float>(w)));
         if (sx < 0) sx += w;
-        int sy = hudH + 1 + ((i * 17) % std::max(1, (h - hudH) / 2));
-        char starCh = ((i + static_cast<int>(elapsedTime * 1.5f)) % 5 == 0) ? '1' : '0';
-        Color starCol = (i % 4 == 0) ? Palette::GrayDim : Palette::GrayDark;
-        renderer.putCharOverlay(sx, sy, starCh, starCol, false, false);
+        int sy = hudH + 1 + ((i * 19) % starBandH);
+        Color starCol = (i % 3 == 0) ? Palette::GrayDim : Palette::GrayDark;
+        renderer.putCharOverlay(sx, sy, '.', starCol, false, false);
     }
 
-    // ۲. کوهستان دوردست باینری (پارالاکس لایه میانی برای عمق بصری)
+    // ۲. کوهستان دوردست فقط با سایه‌زنی نرم پس‌زمینه (کاملاً تمیز و بدون کاراکتر اضافی)
+    const Color mountainShade{13, 18, 34};
     for (int sx = 0; sx < w; ++sx) {
-        float wxFar = (cam.x * 0.22f) + (static_cast<float>(sx) / cam.scaleX) * 0.35f;
-        float farH = std::sin(wxFar * 0.19f) * 3.5f + std::cos(wxFar * 0.08f) * 2.2f + 3.2f;
-        int farScreenY = hudH + static_cast<int>((h - hudH) * 0.56f - farH);
-        farScreenY = clampVal(farScreenY, hudH + 1, h - 1);
+        float wxFar = (cam.x * 0.18f) + (static_cast<float>(sx) / cam.scaleX) * 0.30f;
+        float farH = std::sin(wxFar * 0.17f) * 3.0f + std::cos(wxFar * 0.07f) * 2.0f + 2.0f;
+        int farScreenY = hudH + static_cast<int>((h - hudH) * 0.62f - farH);
+        farScreenY = clampVal(farScreenY, hudH + 2, h - 1);
         for (int sy = farScreenY; sy < h; ++sy) {
-            if ((sx + sy) % 3 == 0) {
-                char mCh = Renderer::binaryCharAt(static_cast<int>(std::floor(wxFar * 2.0f)), sy, 11);
-                renderer.putCell(sx, sy, mCh, Palette::MountainFar, Palette::SkyDark, false, false);
-            }
+            renderer.setBg(sx, sy, mountainShade);
         }
     }
 
-    // ۳. رندر اصلی تپه‌های Hill Climb و دره‌های دیجیتال با بافت قفل‌شده روی مختصات جهان
+    // ۳. رندر تپه‌های اصلی Hill Climb (سطح صاف و تمیز + بافت 0/1 نرم داخل خاک)
     const int pulseTick = static_cast<int>(elapsedTime * 5.0f);
+    const Color soilBgTop{14, 38, 30};
+    const Color soilBgMid{10, 26, 23};
+    const Color soilBgDeep{8, 18, 18};
+    const Color soilFgMid{22, 68, 52};
+    const Color soilFgDeep{15, 42, 34};
 
     for (int sx = 0; sx < w; ++sx) {
         Vec2 worldTop = cam.screenToWorld(sx, hudH, w, h);
@@ -155,12 +153,11 @@ void Terrain::render(Renderer& renderer, const Camera& cam, float elapsedTime) c
 
         bool inPit = isPit(wx);
         bool nearPit = isNearPitEdge(wx);
-
         int worldCellX = static_cast<int>(std::floor(wx * 2.0f));
 
-        // اگر این ستون دره دیجیتال است، افکت درخشش هشدار در کف صفحه رسم شود
+        // افکت هشدار دره دیجیتال در کف صفحه
         if (inPit) {
-            int voidStartY = std::max(hudH, h - 4);
+            int voidStartY = std::max(hudH, h - 3);
             for (int sy = voidStartY; sy < h; ++sy) {
                 char vCh = Renderer::binaryCharAt(worldCellX, sy + pulseTick, 19);
                 Color vFg = (sy == h - 1) ? Palette::NeonMagenta : Palette::VoidGlow;
@@ -171,30 +168,36 @@ void Terrain::render(Renderer& renderer, const Camera& cam, float elapsedTime) c
 
         if (gy >= h) continue;
 
+        float slope = slopeAt(wx);
+        char surfaceCh = '=';
+        if (slope > 0.35f) surfaceCh = '/';
+        else if (slope < -0.35f) surfaceCh = '\\';
+
         int startY = std::max(hudH, gy);
         for (int sy = startY; sy < h; ++sy) {
             int depth = sy - gy;
             Vec2 cellWorld = cam.screenToWorld(sx, sy, w, h);
             int worldCellY = static_cast<int>(std::floor(cellWorld.y * 2.0f));
-            char bCh = Renderer::binaryCharAt(worldCellX, worldCellY, 7);
 
             if (depth == 0) {
-                // لایه سطحی تپه (در نزدیکی لبه دره به نارنجی/قرمز هشدار تغییر رنگ می‌دهد)
                 Color topFg = nearPit ? Palette::NeonOrange : Palette::SoilTop;
                 Color topBg = nearPit ? Color{45, 20, 12} : Palette::SoilSurfaceBg;
-                renderer.putCell(sx, sy, bCh, topFg, topBg, true, false);
+                renderer.putCell(sx, sy, surfaceCh, topFg, topBg, true, false);
             } else if (depth <= 2) {
-                renderer.putCell(sx, sy, bCh, Palette::SoilBody, Palette::SkyDeep, false, false);
-            } else if (depth <= 6) {
-                renderer.putCell(sx, sy, bCh, Palette::SoilDeep, Palette::SkyDark, false, false);
+                char bCh = Renderer::binaryCharAt(worldCellX, worldCellY, 7);
+                renderer.putCell(sx, sy, bCh, soilFgMid, soilBgTop, false, false);
+            } else if (depth <= 5) {
+                char bCh = Renderer::binaryCharAt(worldCellX, worldCellY, 7);
+                renderer.putCell(sx, sy, bCh, soilFgDeep, soilBgMid, false, false);
             } else {
-                // اعماق زمین باینری
-                Color deepCol = ((worldCellX + worldCellY) & 3) == 0 ? Palette::SoilDeep : Color{10, 26, 26};
-                renderer.putCell(sx, sy, bCh, deepCol, Palette::SkyDark, false, false);
+                // لایه عمیق خاک بدون شلوغی اضافه
+                bool sparseBit = ((worldCellX * 3 + worldCellY * 5) & 3) == 0;
+                char ch = sparseBit ? Renderer::binaryCharAt(worldCellX, worldCellY, 7) : ' ';
+                renderer.putCell(sx, sy, ch, soilFgDeep, soilBgDeep, false, false);
             }
         }
 
-        // علامت هشدار لبه دره درست روی رمپ قبل از پرش
+        // تابلو هشدار پرش قبل از دره
         PitInfo pit = pitForSegment(wx);
         if (pit.valid) {
             float warnX = pit.center - pit.halfWidth - 2.0f;
@@ -207,7 +210,7 @@ void Terrain::render(Renderer& renderer, const Camera& cam, float elapsedTime) c
         }
     }
 
-    // ۴. تابلوهای مسافت (هر ۵۰ متر) کنار جاده برای حس پیشروی Hill Climb
+    // ۴. تابلوهای مسافت هر ۵۰ متر
     float leftWorldX = cam.screenToWorld(0, hudH, w, h).x;
     float rightWorldX = cam.screenToWorld(w - 1, hudH, w, h).x;
     int firstMark = std::max(50, (static_cast<int>(std::floor(leftWorldX / 50.0f)) + 1) * 50);

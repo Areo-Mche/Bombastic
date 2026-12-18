@@ -57,12 +57,14 @@ void HUD::render(Renderer& renderer, const Vehicle& vehicle, const Player& playe
 
     std::ostringstream line2;
     if (player.isInVehicle()) {
-        line2 << " [A/D] Stop-Brake/Gas & Tilt | [E] Exit to MARIO | [Mouse/Arrows] Aim | [Click/J] Shoot | [B] "
-              << (renderer.renderMode() == RenderMode::Hybrid ? "HYBRID" : "0/1 PURE")
+        line2 << " [A/D] Stop-Brake/Gas | [E] Exit MARIO | [Mouse/Arrows] Aim | [Click/J] Shoot | [B] "
+              << (renderer.renderMode() == RenderMode::Hybrid ? "HYBRID" : "0/1")
+              << " | [M] SFX:" << (state.soundEnabled ? "ON" : "OFF")
               << " | [P] Pause | FPS:" << state.fps;
     } else {
-        line2 << " [A/D] Run | [Space/W] Jump | [E] Board Rover | [Hold R] Repair/Flip | [Click/J] Shoot | [B] "
-              << (renderer.renderMode() == RenderMode::Hybrid ? "HYBRID" : "0/1 PURE")
+        line2 << " [A/D] Run | [Space/W] Jump | [E] Board Rover | [Hold R] Repair | [Click/J] Shoot | [B] "
+              << (renderer.renderMode() == RenderMode::Hybrid ? "HYBRID" : "0/1")
+              << " | [M] SFX:" << (state.soundEnabled ? "ON" : "OFF")
               << " | [P] Pause | FPS:" << state.fps;
     }
     if (weapon.level() == 5) {
@@ -70,7 +72,6 @@ void HUD::render(Renderer& renderer, const Vehicle& vehicle, const Player& playe
     }
     renderer.drawText(0, 1, line2.str(), Palette::GrayDim, Palette::HudBg, false, true);
 
-    // نوار جان مینی‌باس یا فاصله نزدیک شدن به مینی‌باس
     if (enemies.isBossActive()) {
         int barW = std::min(36, std::max(12, w - 30));
         std::string bossStr = " CORE-BREAKER " + makeBar(enemies.bossHpRatio(), barW) + " ";

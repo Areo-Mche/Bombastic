@@ -24,6 +24,7 @@ int Input::toVirtualKey(Key k) {
         case Key::R:      return 'R';
         case Key::B:      return 'B';
         case Key::P:      return 'P';
+        case Key::M:      return 'M';
         case Key::J:      return 'J';
         case Key::Space:  return VK_SPACE;
         case Key::Enter:  return VK_RETURN;
@@ -57,8 +58,6 @@ bool Input::init() {
     }
     origMode_ = static_cast<uint32_t>(mode);
 
-    // غیرفعال کردن QuickEdit تا کلیک ماوس باعث توقف/فریز ترمینال نشود
-    // و فعال کردن دریافت رویدادهای ماوس و تغییر سایز پنجره
     DWORD newMode = ENABLE_EXTENDED_FLAGS | ENABLE_WINDOW_INPUT | ENABLE_MOUSE_INPUT | ENABLE_PROCESSED_INPUT;
     SetConsoleMode(hIn, newMode);
 
@@ -89,14 +88,12 @@ void Input::update() {
     mouseRightPrev_ = mouseRightDown_;
     mouseMoved_ = false;
 
-    // خواندن وضعیت هم‌زمان کلیدها بدون تأخیر سیستم‌عامل (کاملاً سازگار با Windows Terminal)
     constexpr size_t keyCount = static_cast<size_t>(Key::Count);
     for (size_t i = 0; i < keyCount; ++i) {
         int vk = toVirtualKey(static_cast<Key>(i));
         currKeys_[i] = (vk != 0) && ((GetAsyncKeyState(vk) & 0x8000) != 0);
     }
 
-    // تخلیه صف رویدادهای کنسول و استخراج مختصات و کلیک ماوس
     HANDLE hIn = static_cast<HANDLE>(hIn_);
     DWORD numEvents = 0;
     if (GetNumberOfConsoleInputEvents(hIn, &numEvents) && numEvents > 0) {
@@ -126,7 +123,6 @@ void Input::update() {
         }
     }
 
-    // جلوگیری از گیر کردن وضعیت کلیک اگر کاربر دکمه ماوس را بیرون از پنجره رها کند
     if (mouseLeftDown_ && ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) == 0)) {
         mouseLeftDown_ = false;
     }

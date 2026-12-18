@@ -39,9 +39,10 @@ std::string WeaponSystem::levelName() const {
     }
 }
 
-void WeaponSystem::update(float dt, bool firing, float aimAngle, int comboMultiplier,
-                          const Terrain& terrain, WorldObjects& world, Vehicle& vehicle, Player& player,
-                          Camera& camera, ParticleSystem& particles, std::vector<WorldEvent>& outEvents) {
+WeaponAudioEvents WeaponSystem::update(float dt, bool firing, float aimAngle, int comboMultiplier,
+                                       const Terrain& terrain, WorldObjects& world, Vehicle& vehicle, Player& player,
+                                       Camera& camera, ParticleSystem& particles, std::vector<WorldEvent>& outEvents) {
+    WeaponAudioEvents audioEv{};
     cooldown_ = std::max(0.0f, cooldown_ - dt);
     muzzleFlashTimer_ = std::max(0.0f, muzzleFlashTimer_ - dt);
     beam_.active = false;
@@ -68,9 +69,11 @@ void WeaponSystem::update(float dt, bool firing, float aimAngle, int comboMultip
                 if (heat_ >= 1.0f) {
                     heat_ = 1.0f;
                     overheated_ = true;
+                    audioEv.overheatedNow = true;
                 } else {
                     beam_.active = true;
                     beam_.start = muzzle;
+                    audioEv.laserActive = true;
 
                     constexpr float maxRange = 24.0f;
                     Vec2 endPt = muzzle + dir * maxRange;
@@ -98,8 +101,9 @@ void WeaponSystem::update(float dt, bool firing, float aimAngle, int comboMultip
         } else if (cooldown_ <= 0.0f) {
             muzzleFlashPos_ = muzzle;
             muzzleFlashTimer_ = 0.045f;
+            audioEv.fired = true;
+            audioEv.firedLevel = level_;
 
-            // سرعت تیرها متعادل و کاملاً قابل رویت در محیط ترمینال (16 تا 21 متر بر ثانیه)
             if (level_ == 1) {
                 cooldown_ = 0.22f * fireRateBoost;
                 projectiles_.push_back({muzzle, dir * 19.0f + inheritVel, 22.0f, 0.50f, 2.2f, 1, 0, false, true});
@@ -140,7 +144,6 @@ void WeaponSystem::update(float dt, bool firing, float aimAngle, int comboMultip
             continue;
         }
 
-        // امکان باز کردن دروازه با شلیک مستقیم به کلید [SWITCH]
         for (auto& g : world.gates()) {
             if (!g.opened && std::abs(p.pos.x - g.switchX) <= 1.2f && std::abs(p.pos.y - g.switchY) <= 1.0f) {
                 world.openGate(g, outEvents);
@@ -161,6 +164,7 @@ void WeaponSystem::update(float dt, bool firing, float aimAngle, int comboMultip
                     }
                     p.pos.y = gY + 0.18f;
                     --p.bouncesLeft;
+                    audioEv.bounced = true;
                     particles.spawnHitSpark(p.pos, Palette::NeonMagenta, 3);
                 } else {
                     p.alive = false;
@@ -173,6 +177,8 @@ void WeaponSystem::update(float dt, bool firing, float aimAngle, int comboMultip
     projectiles_.erase(std::remove_if(projectiles_.begin(), projectiles_.end(), [](const Projectile& p) {
         return !p.alive;
     }), projectiles_.end());
+
+    return audioEv;
 }
 
 void WeaponSystem::render(Renderer& renderer, const Camera& cam, float elapsedTime) const {

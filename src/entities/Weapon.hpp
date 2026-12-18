@@ -32,6 +32,14 @@ struct LaserBeam {
     float damagePerSec = 145.0f;
 };
 
+struct WeaponAudioEvents {
+    bool fired = false;
+    int firedLevel = 1;
+    bool bounced = false;
+    bool overheatedNow = false;
+    bool laserActive = false;
+};
+
 class WeaponSystem {
 public:
     void reset();
@@ -39,9 +47,9 @@ public:
     void upgrade();
     bool dropOneLevel();
 
-    void update(float dt, bool firing, float aimAngle, int comboMultiplier,
-                const Terrain& terrain, WorldObjects& world, Vehicle& vehicle, Player& player,
-                Camera& camera, ParticleSystem& particles, std::vector<WorldEvent>& outEvents);
+    WeaponAudioEvents update(float dt, bool firing, float aimAngle, int comboMultiplier,
+                             const Terrain& terrain, WorldObjects& world, Vehicle& vehicle, Player& player,
+                             Camera& camera, ParticleSystem& particles, std::vector<WorldEvent>& outEvents);
 
     void render(Renderer& renderer, const Camera& cam, float elapsedTime) const;
 

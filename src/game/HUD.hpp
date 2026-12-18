@@ -13,6 +13,7 @@ struct HudState {
     int coins = 0;
     int comboMultiplier = 1;
     int fps = 60;
+    bool soundEnabled = true;
     float outOfFuelTimer = 10.0f;
     bool outOfFuelWarning = false;
 };

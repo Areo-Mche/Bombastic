@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/Audio.hpp"
 #include "core/Input.hpp"
 #include "core/Renderer.hpp"
 #include "core/SaveSystem.hpp"
@@ -10,6 +11,7 @@
 #include "entities/Vehicle.hpp"
 #include "entities/Weapon.hpp"
 #include "game/HUD.hpp"
+#include "game/Intro.hpp"
 #include "game/Menu.hpp"
 #include "world/Terrain.hpp"
 #include "world/WorldObjects.hpp"
@@ -21,6 +23,7 @@
 namespace bombastic {
 
 enum class AppState {
+    Intro,
     MainMenu,
     Controls,
     Leaderboard,
@@ -44,6 +47,8 @@ private:
 
     Renderer renderer_;
     Input input_;
+    Audio audio_;
+    IntroScene intro_;
     Terrain terrain_;
     WorldObjects world_;
     Vehicle rover_;
@@ -55,9 +60,10 @@ private:
     HUD hud_;
     Menu menu_;
 
-    AppState state_ = AppState::MainMenu;
+    AppState state_ = AppState::Intro;
     int menuSelection_ = 0;
     int pauseSelection_ = 0;
+    bool logoAnimEnabled_ = true;
 
     float aimAngle_ = 0.08f;
     float elapsed_ = 0.0f;
@@ -70,6 +76,13 @@ private:
     int maxCombo_ = 1;
     float comboTimer_ = 0.0f;
     float outOfFuelTimer_ = 10.0f;
+
+    // تایمرهای کنترل نرخ پخش صداهای پیوسته تا هرگز شلوغ یا آزاردهنده نشوند
+    float engineAudioTimer_ = 0.0f;
+    float laserAudioTimer_ = 0.0f;
+    float repairAudioTimer_ = 0.0f;
+    float lowFuelAudioTimer_ = 0.0f;
+    bool prevBossActive_ = false;
 
     std::string gameOverReason_;
     ScoreEntry lastRunStats_{};

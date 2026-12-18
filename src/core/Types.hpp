@@ -94,36 +94,57 @@ struct Color {
     }
 };
 
-// پالت مشکی خالص و نئون پرکنتراست (الهام‌گرفته از ظاهر تمیز ترمینالی)
+// پالت حرفه‌ای و چشم‌نواز (آسمان گرگ‌ومیش، تپه‌های طبیعی و نئون پرکنتراست)
 namespace Palette {
-    constexpr Color SkyDark       {  0,   0,   0};
-    constexpr Color SkyDeep       {  4,   8,   6};
-    constexpr Color HudBg         {  6,  10,   8};
-    constexpr Color HudBorder     { 28, 120,  62};
+    constexpr Color SkyDark       { 10,  14,  34};
+    constexpr Color SkyMid        { 18,  24,  54};
+    constexpr Color SkyHorizon    { 42,  28,  68};
+    constexpr Color SkyDeep       { 14,  18,  40};
+    constexpr Color MountainFar   { 24,  26,  56};
+    constexpr Color MountainNear  { 18,  22,  44};
+    constexpr Color HudBg         { 12,  16,  30};
+    constexpr Color HudBorder     { 48,  92, 145};
 
-    constexpr Color White         {240, 248, 255};
-    constexpr Color GrayDim       {110, 125, 130};
-    constexpr Color GrayDark      { 45,  55,  55};
+    constexpr Color White         {242, 246, 255};
+    constexpr Color GrayDim       {128, 142, 168};
+    constexpr Color GrayDark      { 56,  66,  92};
 
-    constexpr Color NeonCyan      {  0, 245, 255};
-    constexpr Color NeonGreen     { 40, 255,  95};
-    constexpr Color BinaryGreen   { 28, 190,  72};
-    constexpr Color NeonMagenta   {255,  55, 190};
-    constexpr Color NeonYellow    {255, 230,  55};
-    constexpr Color NeonOrange    {255, 145,  30};
-    constexpr Color NeonRed       {255,  55,  70};
+    constexpr Color NeonCyan      {  0, 238, 255};
+    constexpr Color NeonGreen     { 62, 248, 128};
+    constexpr Color BinaryGreen   { 42, 195,  96};
+    constexpr Color NeonMagenta   {255,  64, 196};
+    constexpr Color NeonYellow    {255, 224,  64};
+    constexpr Color NeonOrange    {255, 142,  38};
+    constexpr Color NeonRed       {255,  62,  76};
 
-    constexpr Color SoilTop       { 55, 255, 110};
-    constexpr Color SoilSurfaceBg {  8,  34,  16};
-    constexpr Color SoilBody      { 28, 175,  70};
-    constexpr Color SoilDeep      { 14,  88,  38};
-    constexpr Color VoidGlow      {210,  35, 105};
-    constexpr Color VoidBg        { 22,   4,  14};
+    // رنگ‌بندی طبیعی تپه‌های Hill Climb (چمن سبز + خاک گرم + سنگ‌بستر)
+    constexpr Color GrassTop      { 82, 255, 124};
+    constexpr Color GrassBg       { 24, 102,  46};
+    constexpr Color SoilTop       { 68, 228, 112};
+    constexpr Color SoilSurfaceBg { 20,  84,  40};
+    constexpr Color SoilBody      {152, 102,  58};
+    constexpr Color SoilBodyBg    { 76,  48,  28};
+    constexpr Color SoilDeep      { 92,  64,  44};
+    constexpr Color SoilDeepBg    { 44,  29,  22};
+    constexpr Color BedrockFg     { 60,  48,  46};
+    constexpr Color BedrockBg     { 24,  18,  20};
+
+    constexpr Color VoidGlow      {225,  40, 120};
+    constexpr Color VoidBg        { 28,   6,  20};
+
+    // رنگ‌های جزئیات ماریو و خودرو
+    constexpr Color SkinTone      {255, 206, 162};
+    constexpr Color MarioRed      {235,  48,  56};
+    constexpr Color MarioBlue     { 44, 116, 245};
+    constexpr Color RoverBody     {232,  76,  44};
+    constexpr Color RoverDark     {150,  42,  24};
+    constexpr Color RoverMetal    { 82,  98, 126};
+    constexpr Color TireRubber    { 36,  40,  48};
 }
 
 enum class RenderMode {
-    Hybrid,      // پس‌زمینه مشکی خالص + زمین منظم 0/1 + کاراکتر و ماشین واضح
-    PureBinary   // کل دنیای بازی صرفاً با کاراکترهای 0 و 1
+    Hybrid,
+    PureBinary
 };
 
 struct Cell {
@@ -153,7 +174,6 @@ namespace Config {
     constexpr const char* SAVE_FILE = "data/bombastic_scores.dat";
 }
 
-// دوربین ۲بعدی کاملاً پایدار بدون لرزش در حالت ایستاده + Screen Shake کنترل‌شده
 struct Camera {
     float x = 0.0f;
     float y = 1.5f;
@@ -170,7 +190,7 @@ struct Camera {
 
     void reset(Vec2 target) {
         x = target.x + 2.0f;
-        y = target.y + 1.4f;
+        y = target.y + 1.5f;
         shakeTimer = 0.0f;
         shakeIntensity = 0.0f;
         shakeOffsetX = 0.0f;
@@ -185,7 +205,7 @@ struct Camera {
     void update(Vec2 targetPos, Vec2 targetVel, float dt) {
         float lookAheadX = clampVal(targetVel.x * 0.28f, -2.0f, 5.5f);
         float goalX = targetPos.x + lookAheadX;
-        float goalY = targetPos.y + 1.4f + clampVal(targetVel.y * 0.06f, -1.0f, 1.8f);
+        float goalY = targetPos.y + 1.5f + clampVal(targetVel.y * 0.06f, -1.0f, 1.8f);
 
         float smoothX = 1.0f - std::exp(-7.0f * dt);
         float smoothY = 1.0f - std::exp(-5.0f * dt);

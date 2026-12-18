@@ -12,8 +12,8 @@ void Vehicle::reset(Vec2 startPos) {
     angle_ = 0.0f;
     angVel_ = 0.0f;
 
-    rearWheel_  = Wheel{{-1.65f, -0.22f}, startPos, 0.62f, 0.58f, 0.0f, 0.0f, false};
-    frontWheel_ = Wheel{{+1.65f, -0.22f}, startPos, 0.62f, 0.58f, 0.0f, 0.0f, false};
+    rearWheel_  = Wheel{{-1.75f, -0.18f}, startPos, 0.85f, 0.58f, 0.0f, 0.0f, false};
+    frontWheel_ = Wheel{{+1.75f, -0.18f}, startPos, 0.85f, 0.58f, 0.0f, 0.0f, false};
 
     fuel_ = maxFuel_;
     hull_ = maxHull_;
@@ -27,11 +27,11 @@ void Vehicle::reset(Vec2 startPos) {
 }
 
 Vec2 Vehicle::turretWorldPos() const {
-    return pos_ + Vec2{0.05f, 1.50f}.rotated(angle_);
+    return pos_ + Vec2{0.0f, 1.55f}.rotated(angle_);
 }
 
 Vec2 Vehicle::seatWorldPos() const {
-    return pos_ + Vec2{-0.10f, 0.85f}.rotated(angle_);
+    return pos_ + Vec2{-0.15f, 0.80f}.rotated(angle_);
 }
 
 void Vehicle::applyImpulse(Vec2 impulse, Vec2 worldPoint) {
@@ -49,7 +49,7 @@ void Vehicle::repairAndFlip(const Terrain& terrain, float hullRestore) {
         pos_.x -= 4.5f;
         gY = terrain.heightAt(pos_.x);
     }
-    pos_.y = std::max(pos_.y, gY + 1.65f);
+    pos_.y = std::max(pos_.y, gY + 1.85f);
     vel_ = {0.0f, 1.2f};
     angle_ = 0.0f;
     angVel_ = 0.0f;
@@ -90,20 +90,17 @@ void Vehicle::stepPhysics(float subDt, const Terrain& terrain, bool gasInput, bo
     const bool gas = engineCanRun && gasInput;
     const bool brake = engineCanRun && brakeInput;
 
-    // ۱. گرانش
     vel_.y -= Config::GRAVITY * subDt;
 
-    // ۲. سیستم فنربندی و ترمز کامل با اصطکاک ایستا روی دو چرخ
     Vec2 downDir{std::sin(angle_), -std::cos(angle_)};
     const bool wheelsFacingDown = (std::cos(angle_) > 0.15f);
 
     Wheel* wheels[2] = {&rearWheel_, &frontWheel_};
     int groundedCount = 0;
 
-    // ضریب میرایی نزدیک به بحرانی تا فنربندی نرم باشد اما هرگز لرزش بی‌پایان نداشته باشد
-    constexpr float kSpring = 155.0f;
-    constexpr float kDamper = 25.0f;
-    constexpr float maxDriveSpeed = 18.0f;
+    constexpr float kSpring = 158.0f;
+    constexpr float kDamper = 26.0f;
+    constexpr float maxDriveSpeed = 18.5f;
     constexpr float maxReverseSpeed = -9.0f;
 
     for (Wheel* w : wheels) {
@@ -145,33 +142,28 @@ void Vehicle::stepPhysics(float subDt, const Terrain& terrain, bool gasInput, bo
                 angVel_ += (Vec2::cross(r, fNorm) / inertia_) * subDt;
             }
 
-            // مولفه گرانش در راستای شیب (برای خنثی‌سازی کامل هنگام ترمز یا پارک)
             float gravTan = Vec2::dot({0.0f, -Config::GRAVITY * mass_}, tangent) * 0.5f;
             float vTan = Vec2::dot(pointVel, tangent);
             float driveForce = 0.0f;
 
             if (gas) {
                 if (vTan < maxDriveSpeed) {
-                    float torqueCurve = 1.0f - clampVal(vTan / maxDriveSpeed, 0.0f, 0.85f) * 0.50f;
-                    driveForce = 17.5f * torqueCurve;
+                    float torqueCurve = 1.0f - clampVal(vTan / maxDriveSpeed, 0.0f, 0.85f) * 0.48f;
+                    driveForce = 18.0f * torqueCurve;
                 }
             } else if (brake) {
-                if (vTan > 0.40f) {
-                    // ترمز قدرتمند هنگام حرکت به جلو تا توقف کامل
-                    driveForce = -38.0f - gravTan;
-                } else if (vTan >= -0.40f && brakeHoldTimer_ < 0.38f) {
-                    // قفل ایست کامل در یک نقطه روی شیب (قبل از ورود به دنده عقب)
-                    driveForce = -gravTan - vTan * 34.0f;
+                if (vTan > 0.35f) {
+                    driveForce = -42.0f - gravTan;
+                } else if (vTan >= -0.35f && brakeHoldTimer_ < 0.40f) {
+                    driveForce = -gravTan - vTan * 38.0f;
                 } else if (vTan > maxReverseSpeed) {
-                    // دنده عقب نرم بعد از نگه داشتن مداوم A
-                    driveForce = -11.0f;
+                    driveForce = -11.5f;
                 }
             } else {
-                // ترمز پارک خودکار در سرعت پایین تا ماشین روی تپه سر نخورد و نلرزد
-                if (std::abs(vTan) < 1.2f) {
-                    driveForce = -gravTan - vTan * (hasDriver ? 16.0f : 28.0f);
+                if (std::abs(vTan) < 1.3f) {
+                    driveForce = -gravTan - vTan * (hasDriver ? 18.0f : 32.0f);
                 } else {
-                    driveForce = -vTan * (hasDriver ? 2.2f : 9.0f);
+                    driveForce = -vTan * (hasDriver ? 2.2f : 9.5f);
                 }
             }
 
@@ -179,7 +171,7 @@ void Vehicle::stepPhysics(float subDt, const Terrain& terrain, bool gasInput, bo
             vel_ += (fTan / mass_) * subDt;
 
             if (gas) {
-                angVel_ += 1.45f * subDt;
+                angVel_ += 1.40f * subDt;
             } else if (brake && vTan > 1.2f) {
                 angVel_ -= 1.20f * subDt;
             }
@@ -191,23 +183,21 @@ void Vehicle::stepPhysics(float subDt, const Terrain& terrain, bool gasInput, bo
             w->compression = std::max(0.0f, w->compression - 6.0f * subDt);
             w->worldPos = mount + downDir * (w->restLength * (1.0f - w->compression));
             if (gas) w->spinAngle += 16.0f * subDt;
-            else if (brake && brakeHoldTimer_ >= 0.38f) w->spinAngle -= 10.0f * subDt;
+            else if (brake && brakeHoldTimer_ >= 0.40f) w->spinAngle -= 10.0f * subDt;
         }
     }
 
-    // ۳. کنترل زاویه در هوا (Hill Climb Air-Control)
     if (engineCanRun && groundedCount < 2) {
         float airAuthority = (groundedCount == 0) ? 1.0f : 0.45f;
         if (gas) angVel_ += 7.0f * airAuthority * subDt;
         if (brake) angVel_ -= 7.0f * airAuthority * subDt;
     }
 
-    // ۴. برخورد نقاط بدنه و سقف با زمین
     const Vec2 bodyPoints[4] = {
-        {-2.05f,  0.10f},
-        {+2.05f,  0.10f},
-        {-0.95f,  1.25f},
-        {+0.85f,  1.25f}
+        {-2.35f,  0.15f},
+        {+2.40f,  0.15f},
+        {-1.05f,  1.40f},
+        {+0.95f,  1.40f}
     };
 
     for (int i = 0; i < 4; ++i) {
@@ -224,8 +214,8 @@ void Vehicle::stepPhysics(float subDt, const Terrain& terrain, bool gasInput, bo
             if (vNorm < 0.0f) {
                 vel_ += normal * (-vNorm * 0.30f);
                 float impactSpeed = -vNorm;
-                if (impactSpeed > 4.5f) {
-                    float dmg = (impactSpeed - 4.5f) * (i >= 2 ? 3.0f : 1.2f);
+                if (impactSpeed > 4.6f) {
+                    float dmg = (impactSpeed - 4.6f) * (i >= 2 ? 3.0f : 1.2f);
                     damage(dmg);
                     impactStrength = std::max(impactStrength, impactSpeed * 0.12f);
                 }
@@ -235,10 +225,9 @@ void Vehicle::stepPhysics(float subDt, const Terrain& terrain, bool gasInput, bo
         }
     }
 
-    // ۵. میرایی و انتگرال‌گیری
-    vel_.x *= (1.0f - 0.16f * subDt);
+    vel_.x *= (1.0f - 0.15f * subDt);
     vel_.y *= (1.0f - 0.10f * subDt);
-    angVel_ *= (1.0f - (groundedCount > 0 ? 4.5f : 1.2f) * subDt);
+    angVel_ *= (1.0f - (groundedCount > 0 ? 4.8f : 1.2f) * subDt);
     angVel_ = clampVal(angVel_, -5.8f, 5.8f);
 
     pos_ += vel_ * subDt;
@@ -247,12 +236,12 @@ void Vehicle::stepPhysics(float subDt, const Terrain& terrain, bool gasInput, bo
     while (angle_ > PI) angle_ -= 2.0f * PI;
     while (angle_ < -PI) angle_ += 2.0f * PI;
 
-    if (pos_.x < Terrain::LEFT_WALL_X + 2.4f) {
-        pos_.x = Terrain::LEFT_WALL_X + 2.4f;
+    if (pos_.x < Terrain::LEFT_WALL_X + 2.6f) {
+        pos_.x = Terrain::LEFT_WALL_X + 2.6f;
         if (vel_.x < 0.0f) vel_.x = 0.0f;
     }
 
-    constexpr float ROVER_FRONT_EXTENT = 2.25f;
+    constexpr float ROVER_FRONT_EXTENT = 2.45f;
     if (barrierX < 1e8f && pos_.x + ROVER_FRONT_EXTENT > barrierX) {
         pos_.x = barrierX - ROVER_FRONT_EXTENT;
         if (vel_.x > 0.0f) {
@@ -269,9 +258,8 @@ float Vehicle::update(float dt, const Terrain& terrain, bool gasInput, bool brak
     const bool gas = engineCanRun && gasInput;
     const bool brake = engineCanRun && brakeInput;
 
-    // مدیریت تایمر مکث ترمز قبل از دنده عقب
     if (brake) {
-        if (vel_.x <= 0.45f) {
+        if (vel_.x <= 0.40f) {
             brakeHoldTimer_ += dt;
         } else {
             brakeHoldTimer_ = 0.0f;
@@ -280,8 +268,7 @@ float Vehicle::update(float dt, const Terrain& terrain, bool gasInput, bool brak
         brakeHoldTimer_ = 0.0f;
     }
 
-    // بیدار شدن از حالت ایستاده قفل‌شده با هر دستور حرکتی
-    const bool wantsReverse = brake && (brakeHoldTimer_ >= 0.38f);
+    const bool wantsReverse = brake && (brakeHoldTimer_ >= 0.40f);
     if (gas || wantsReverse || !rearWheel_.grounded || !frontWheel_.grounded || isFlipped_) {
         settled_ = false;
     }
@@ -293,11 +280,10 @@ float Vehicle::update(float dt, const Terrain& terrain, bool gasInput, bool brak
             stepPhysics(subDt, terrain, gasInput, brakeInput, hasDriver, barrierX, impactStrength);
         }
 
-        // اگر خودرو روی هر دو چرخ ایستاد و سرعتش تقریباً صفر شد، کاملاً قفل شود (صفر لرزش!)
-        const bool holdingStop = !gas && (!brake || brakeHoldTimer_ < 0.38f);
+        const bool holdingStop = !gas && (!brake || brakeHoldTimer_ < 0.40f);
         if (holdingStop && rearWheel_.grounded && frontWheel_.grounded &&
             std::cos(angle_) > 0.45f &&
-            vel_.length() < 0.22f && std::abs(angVel_) < 0.18f &&
+            vel_.length() < 0.25f && std::abs(angVel_) < 0.20f &&
             !terrain.isPit(pos_.x)) {
             vel_ = {0.0f, 0.0f};
             angVel_ = 0.0f;
@@ -306,18 +292,16 @@ float Vehicle::update(float dt, const Terrain& terrain, bool gasInput, bool brak
         }
     }
 
-    // مصرف سوخت (وقتی کاملاً متوقف هستیم بسیار ناچیز، هنگام گاز دادن واقعی)
     if (hasDriver && !isDisabled() && fuel_ > 0.0f) {
-        float drain = settled_ ? 0.12f : 0.45f;
-        if (gas) drain += 2.05f;
-        else if (wantsReverse) drain += 1.00f;
+        float drain = settled_ ? 0.10f : 0.42f;
+        if (gas) drain += 1.95f;
+        else if (wantsReverse) drain += 0.95f;
         fuel_ = std::max(0.0f, fuel_ - drain * dt);
     }
 
-    // تشخیص واژگونی کامل
     if (std::cos(angle_) < -0.25f && vel_.length() < 3.5f) {
         flipTimer_ += dt;
-        if (flipTimer_ >= 1.8f) {
+        if (flipTimer_ >= 2.0f) {
             isFlipped_ = true;
         }
     } else if (std::cos(angle_) > 0.25f) {
@@ -332,73 +316,154 @@ float Vehicle::update(float dt, const Terrain& terrain, bool gasInput, bool brak
     return impactStrength;
 }
 
-void Vehicle::render(Renderer& renderer, const Camera& cam, float aimAngleRad, bool hasDriver) const {
+void Vehicle::render(Renderer& renderer, const Camera& cam, float aimAngleRad,
+                     bool hasDriver, int weaponLevel) const {
     const int w = renderer.width();
     const int h = renderer.height();
     const int hudH = Config::HUD_HEIGHT;
 
-    Color bodyColor = Palette::NeonGreen;
-    Color accentColor = Palette::NeonCyan;
-    if (isDisabled() || hull_ < 30.0f) {
-        bodyColor = Palette::NeonRed;
-        accentColor = Palette::NeonOrange;
-    } else if (hull_ < 60.0f) {
-        bodyColor = Palette::NeonYellow;
-        accentColor = Palette::NeonOrange;
+    // ۱. کمک‌فنرهای مرئی بین شاسی و دو چرخ
+    const Wheel* wheels[2] = {&rearWheel_, &frontWheel_};
+    for (const Wheel* wh : wheels) {
+        Vec2 mount = pos_ + wh->localMount.rotated(angle_);
+        int mx = 0, my = 0, wx = 0, wy = 0;
+        cam.worldToScreen(mount, w, h, mx, my);
+        cam.worldToScreen(wh->worldPos, w, h, wx, wy);
+        if (my >= hudH && wy >= hudH) {
+            Color strutCol = (wh->compression > 0.72f) ? Palette::NeonOrange : Palette::GrayDim;
+            renderer.drawLine(mx, my, wx, wy, '|', strutCol, true);
+        }
     }
 
-    // ۱. بدنه بزرگ، یکپارچه و کاملاً واضح Rover-01 (الهام‌گرفته از خودروی تصویر مرجع)
-    // هر سطر با گام دقیق 0.25m افقی و 0.48m عمودی چرخانده می‌شود تا هیچ حفره‌ای ایجاد نشود.
-    struct RowSpec {
-        float ly;
-        float startLx;
-        const char* str;
-        Color col;
-    };
+    // ۲. رندر یکپارچه و پرجزئیات بدنه خودرو با Inverse Mapping (صفر حفره در تمام زوایا!)
+    Color mainBody = Palette::RoverBody;
+    Color darkBody = Palette::RoverDark;
+    if (isDisabled() || hull_ < 30.0f) {
+        mainBody = Palette::NeonRed;
+        darkBody = Color{115, 22, 32};
+    } else if (hull_ < 60.0f) {
+        mainBody = Palette::NeonOrange;
+        darkBody = Color{135, 72, 18};
+    }
 
-    const char* cabinTop = hasDriver ? "  / .oOo. \\   " : "  /       \\   ";
-    const char* cabinMid = hasDriver ? " /  |o_o|  \\__" : " /         \\__";
+    int cx = 0, cy = 0;
+    cam.worldToScreen(pos_, w, h, cx, cy);
+    const int boxRx = 14;
+    const int boxRy = 8;
 
-    const RowSpec spriteRows[] = {
-        { 1.42f, -1.00f, "  [===]  ",                accentColor },       // پایه برجک روی سقف
-        { 0.96f, -1.75f, cabinTop,                   Palette::NeonRed },  // سقف + کلاه قارچی راننده
-        { 0.48f, -1.75f, cabinMid,                   Palette::White },    // پنجره کابین + صورت راننده
-        { 0.00f, -2.25f, " /==|====|========\\ ",     bodyColor },         // کاپوت و بدنه اصلی
-        {-0.42f, -2.25f, "[###===ROVER-01===##]",    bodyColor }          // شاسی سنگین و سپرها
-    };
+    const float cosA = std::cos(-angle_);
+    const float sinA = std::sin(-angle_);
 
-    for (const auto& row : spriteRows) {
-        const std::string s(row.str);
-        for (size_t i = 0; i < s.size(); ++i) {
-            char ch = s[i];
-            if (ch == ' ') continue;
+    for (int sy = std::max(hudH, cy - boxRy); sy <= std::min(h - 1, cy + boxRy); ++sy) {
+        for (int sx = std::max(0, cx - boxRx); sx <= std::min(w - 1, cx + boxRx); ++sx) {
+            Vec2 wp = cam.screenToWorld(sx, sy, w, h);
+            Vec2 d = wp - pos_;
+            // تبدیل معکوس به دستگاه مختصات محلی خودرو
+            float lx = d.x * cosA - d.y * sinA;
+            float ly = d.x * sinA + d.y * cosA;
 
-            // رنگ‌بندی هوشمند اجزای داخل کابین تا رول‌کیج و راننده از هم متمایز شوند
-            Color c = row.col;
-            if (row.ly > 0.40f && row.ly < 1.20f) {
-                if (ch == '/' || ch == '\\' || ch == '_') c = bodyColor;
-                else if (row.ly > 0.80f) c = Palette::NeonRed; // کلاه قارچی راننده
-                else c = Palette::White;                       // چهره راننده
-            } else if (row.ly < -0.20f && (ch == 'R' || ch == 'O' || ch == 'V' || ch == 'E' || ch == '0' || ch == '1')) {
-                c = accentColor;
+            bool drawn = false;
+            char ch = '#';
+            Color fg = Palette::White;
+            Color bg = mainBody;
+            bool bold = true;
+
+            // الف) پایه برجک زرهی روی سقف
+            if (ly >= 1.28f && ly <= 1.72f && lx >= -0.70f && lx <= 0.75f) {
+                drawn = true;
+                bg = Palette::RoverMetal;
+                fg = hasDriver ? Palette::NeonCyan : Palette::GrayDim;
+                ch = (lx < -0.45f) ? '[' : ((lx > 0.50f) ? ']' : '=');
+            }
+            // ب) قفس محافظ و کابین با راننده ماریو در داخل
+            else if (ly >= 0.42f && ly < 1.28f) {
+                float leftRoof  = lerpf(-1.55f, -0.85f, (ly - 0.42f) / 0.86f);
+                float rightRoof = lerpf(+1.15f, +0.65f, (ly - 0.42f) / 0.86f);
+                if (lx >= leftRoof && lx <= rightRoof) {
+                    drawn = true;
+                    // میله‌های قفس محافظ جلو و عقب
+                    if (lx < leftRoof + 0.28f) {
+                        ch = '/'; fg = Palette::White; bg = darkBody;
+                    } else if (lx > rightRoof - 0.28f) {
+                        ch = '\\'; fg = Palette::NeonCyan; bg = Color{36, 72, 108}; // شیشه جلو
+                    } else if (ly > 1.10f) {
+                        ch = '='; fg = Palette::White; bg = darkBody; // سقف
+                    } else if (hasDriver && lx >= -0.65f && lx <= 0.35f) {
+                        // ماریو واضح داخل کابین!
+                        if (ly >= 0.88f) {
+                            // کلاه قرمز قارچی ماریو
+                            ch = (std::abs(lx + 0.15f) < 0.22f) ? 'M' : '=';
+                            fg = Palette::White;
+                            bg = Palette::MarioRed;
+                        } else if (ly >= 0.56f) {
+                            // صورت و چشم‌های ماریو
+                            ch = (lx > -0.10f) ? 'o' : ':';
+                            fg = Color{24, 18, 16};
+                            bg = Palette::SkinTone;
+                        } else {
+                            // لباس آبی و قرمز
+                            ch = '#';
+                            fg = Palette::NeonYellow;
+                            bg = Palette::MarioBlue;
+                        }
+                    } else {
+                        // فضای تیره داخل کابین
+                        ch = ':';
+                        fg = Palette::GrayDark;
+                        bg = Color{20, 26, 42};
+                        bold = false;
+                    }
+                }
+            }
+            // ج) بدنه اصلی، کاپوت جلو، چراغ‌ها و سپرها
+            else if (ly >= -0.40f && ly < 0.42f && lx >= -2.35f && lx <= 2.45f) {
+                drawn = true;
+                // برش گلگیر بالای چرخ‌ها برای شکل واقعی جیپ آفرود
+                bool rearArch  = (ly < -0.10f && std::abs(lx + 1.75f) < 0.72f);
+                bool frontArch = (ly < -0.10f && std::abs(lx - 1.75f) < 0.72f);
+                if (rearArch || frontArch) {
+                    drawn = false;
+                } else if (lx >= 2.15f && ly >= 0.02f) {
+                    // چراغ جلوی درخشان
+                    ch = '>'; fg = Palette::White; bg = Palette::NeonYellow;
+                } else if (lx <= -2.10f && ly >= 0.02f) {
+                    // چراغ ترمز عقب
+                    ch = '['; fg = Palette::NeonYellow; bg = Palette::MarioRed;
+                } else if (ly < -0.14f) {
+                    // زیرسپر و شاسی فولادی پایین
+                    ch = '='; fg = Palette::GrayDim; bg = Palette::RoverMetal;
+                } else if (lx >= -0.75f && lx <= 0.75f && ly >= 0.02f && ly <= 0.24f) {
+                    // نوار اسپرت و پلاک 01 روی در خودرو
+                    ch = (lx < -0.35f) ? '=' : ((lx < 0.05f) ? '0' : ((lx < 0.40f) ? '1' : '='));
+                    fg = Palette::NeonYellow;
+                    bg = darkBody;
+                } else {
+                    ch = (ly > 0.24f) ? '_' : '#';
+                    fg = Palette::NeonOrange;
+                    bg = mainBody;
+                }
             }
 
-            float lx = row.startLx + static_cast<float>(i) * 0.23f;
-            Vec2 wp = pos_ + Vec2{lx, row.ly}.rotated(angle_);
-            int gx = 0, gy = 0;
-            cam.worldToScreen(wp, w, h, gx, gy);
-            if (gy >= hudH) {
-                renderer.putCharOverlay(gx, gy, ch, c, true, false);
+            if (drawn) {
+                renderer.putCell(sx, sy, ch, fg, bg, bold, false);
             }
         }
     }
 
-    // ۲. لوله توپ بلند و واضح برجک روی سقف (دقیقاً مشابه توپ بلند تصویر مرجع)
+    // ۳. لوله توپ متحرک برجک روی سقف (رنگ و جزئیات با لول سلاح تغییر می‌کند)
     if (hasDriver) {
         Vec2 turretOrigin = turretWorldPos();
         Vec2 aimDir{std::cos(aimAngleRad), std::sin(aimAngleRad)};
-        for (int i = 1; i <= 6; ++i) {
-            Vec2 barrelPt = turretOrigin + aimDir * (static_cast<float>(i) * 0.34f);
+
+        Color barrelCol = Palette::NeonCyan;
+        Color tipCol = Palette::NeonYellow;
+        if (weaponLevel == 3) barrelCol = Palette::NeonOrange;
+        else if (weaponLevel == 4) barrelCol = Palette::NeonMagenta;
+        else if (weaponLevel >= 5) { barrelCol = Palette::White; tipCol = Palette::NeonCyan; }
+
+        int segs = (weaponLevel >= 4) ? 6 : 5;
+        for (int i = 1; i <= segs; ++i) {
+            Vec2 barrelPt = turretOrigin + aimDir * (static_cast<float>(i) * 0.35f);
             int bx = 0, by = 0;
             cam.worldToScreen(barrelPt, w, h, bx, by);
             if (by >= hudH) {
@@ -409,43 +474,43 @@ void Vehicle::render(Renderer& renderer, const Camera& cam, float aimAngleRad, b
                 else if (ac > as * 1.8f) bCh = '=';
                 else bCh = (aimDir.x * aimDir.y > 0.0f) ? '/' : '\\';
 
-                Color bCol = (i == 6) ? Palette::NeonYellow : accentColor;
-                renderer.putCharOverlay(bx, by, bCh, bCol, true, false);
+                Color c = (i == segs) ? tipCol : barrelCol;
+                renderer.putCell(bx, by, bCh, c, Color{24, 34, 54}, true, false);
             }
         }
     }
 
-    // ۳. دو تایر درشت و گرد (5x3) با رینگ چرخان
-    const char spinGlyphs[4] = {'O', '+', '@', 'x'};
-    const Wheel* wheels[2] = {&rearWheel_, &frontWheel_};
+    // ۴. دو تایر آفرود بزرگ و پرجزئیات (5x3 با لاستیک مشکی، آج و رینگ چرخان کاملاً روی زمین)
+    const char rimGlyphs[4] = {'+', 'x', '*', 'O'};
     for (const Wheel* wh : wheels) {
         int wx = 0, wy = 0;
         cam.worldToScreen(wh->worldPos, w, h, wx, wy);
         if (wy - 1 < hudH) continue;
 
-        int phase = static_cast<int>(std::floor(wh->spinAngle * 2.4f)) & 3;
-        char core = spinGlyphs[phase];
-        Color tireCol = wh->grounded ? Palette::NeonGreen : Palette::GrayDim;
+        int phase = static_cast<int>(std::floor(wh->spinAngle * 2.5f)) & 3;
+        char core = rimGlyphs[phase];
+        Color treadFg = wh->grounded ? Palette::White : Palette::GrayDim;
+        Color rubberBg = Palette::TireRubber;
 
-        renderer.drawTextOverlay(wx - 2, wy - 1, "/===\\", tireCol, true, false);
-        renderer.putCharOverlay(wx - 2, wy, '|', tireCol, true, false);
-        renderer.putCharOverlay(wx - 1, wy, '(', Palette::White, true, false);
-        renderer.putCharOverlay(wx,     wy, core, Palette::NeonYellow, true, false);
-        renderer.putCharOverlay(wx + 1, wy, ')', Palette::White, true, false);
-        renderer.putCharOverlay(wx + 2, wy, '|', tireCol, true, false);
-        renderer.drawTextOverlay(wx - 2, wy + 1, "\\===/", tireCol, true, false);
+        renderer.drawText(wx - 2, wy - 1, "/===\\", treadFg, rubberBg, true, false);
+        renderer.putCell(wx - 2, wy, '|', treadFg, rubberBg, true, false);
+        renderer.putCell(wx - 1, wy, '(', Palette::NeonCyan, Color{58, 66, 82}, true, false);
+        renderer.putCell(wx,     wy, core, Palette::NeonYellow, Color{58, 66, 82}, true, false);
+        renderer.putCell(wx + 1, wy, ')', Palette::NeonCyan, Color{58, 66, 82}, true, false);
+        renderer.putCell(wx + 2, wy, '|', treadFg, rubberBg, true, false);
+        renderer.drawText(wx - 2, wy + 1, "\\===/", treadFg, rubberBg, true, false);
     }
 
-    // ۴. هشدارهای وضعیت بالای خودرو
+    // ۵. هشدارهای وضعیت بالای خودرو
     int tx = 0, ty = 0;
-    cam.worldToScreen(pos_ + Vec2{0.0f, 2.55f}, w, h, tx, ty);
+    cam.worldToScreen(pos_ + Vec2{0.0f, 2.75f}, w, h, tx, ty);
     if (ty >= hudH) {
         if (isFlipped_) {
-            renderer.drawTextOverlay(tx - 10, ty, "[FLIPPED! HOLD R]", Palette::NeonRed, true, true);
+            renderer.drawText(tx - 9, ty, "[FLIPPED! HOLD R]", Palette::White, Color{150, 22, 32}, true, true);
         } else if (hull_ <= 0.0f) {
-            renderer.drawTextOverlay(tx - 10, ty, "[DAMAGED! HOLD R]", Palette::NeonRed, true, true);
+            renderer.drawText(tx - 9, ty, "[DAMAGED! HOLD R]", Palette::White, Color{150, 22, 32}, true, true);
         } else if (fuel_ <= 0.0f) {
-            renderer.drawTextOverlay(tx - 11, ty, "[OUT OF FUEL! EXIT E]", Palette::NeonYellow, true, true);
+            renderer.drawText(tx - 11, ty, "[OUT OF FUEL! EXIT E]", Palette::NeonYellow, Color{120, 24, 24}, true, true);
         } else if (fuel_ < 20.0f) {
             renderer.drawTextOverlay(tx - 6, ty, "[LOW FUEL!]", Palette::NeonOrange, true, true);
         }

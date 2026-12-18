@@ -29,12 +29,13 @@ public:
                 WorldObjects& world, Vehicle& vehicle, std::vector<WorldEvent>& outEvents);
 
     void applyImpulse(Vec2 impulse);
-    bool takeDamage(float amount); // true اگر واقعاً آسیب وارد شد (ضدضربه نبود)
+    bool takeDamage(float amount);
     void heal(float amount);
     void addWrench(int count = 1);
-    void bounceFromStomp(float bounceVelY = 11.2f);
+    void bounceFromStomp(float bounceVelY = 11.4f);
 
-    void render(Renderer& renderer, const Camera& cam, float aimAngleRad, const Vehicle& vehicle) const;
+    void render(Renderer& renderer, const Camera& cam, float aimAngleRad,
+                const Vehicle& vehicle, int weaponLevel) const;
 
     bool isInVehicle() const { return inVehicle_; }
     bool isGrounded() const { return grounded_; }
@@ -55,8 +56,8 @@ public:
     int wrenches() const { return wrenches_; }
     int facing() const { return facing_; }
 
-    static constexpr float HALF_WIDTH = 0.58f;
-    static constexpr float HEIGHT = 1.75f;
+    static constexpr float HALF_WIDTH = 0.62f;
+    static constexpr float HEIGHT = 2.10f;
 
 private:
     void collectNearbyItems(Vec2 collectorCenter, float radius, bool onFootBonus,
@@ -70,6 +71,7 @@ private:
     float hp_ = 100.0f;
     float maxHp_ = 100.0f;
     float invulnTimer_ = 0.0f;
+    float vehicleToggleCooldown_ = 0.0f; // جلوگیری از خروج/ورود دوگانه در یک کلیک E
     int wrenches_ = 0;
 
     bool grounded_ = false;

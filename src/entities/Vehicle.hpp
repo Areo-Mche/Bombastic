@@ -9,7 +9,7 @@ namespace bombastic {
 struct Wheel {
     Vec2 localMount{0.0f, 0.0f};
     Vec2 worldPos{0.0f, 0.0f};
-    float radius = 0.62f;
+    float radius = 0.85f;
     float restLength = 0.58f;
     float compression = 0.0f;
     float spinAngle = 0.0f;
@@ -22,17 +22,17 @@ public:
 
     void reset(Vec2 startPos);
 
-    // به‌روزرسانی فیزیک با ترمز ایست کامل روی شیب و حالت Settled بدون لرزش
     float update(float dt, const Terrain& terrain, bool gasInput, bool brakeInput,
                  bool hasDriver, float barrierX = 1e9f);
 
     void applyImpulse(Vec2 impulse, Vec2 worldPoint);
-    void repairAndFlip(const Terrain& terrain, float hullRestore = 55.0f);
+    void repairAndFlip(const Terrain& terrain, float hullRestore = 50.0f);
     void addFuel(float amount);
     void healHull(float amount);
     void damage(float amount);
 
-    void render(Renderer& renderer, const Camera& cam, float aimAngleRad, bool hasDriver) const;
+    void render(Renderer& renderer, const Camera& cam, float aimAngleRad,
+                bool hasDriver, int weaponLevel) const;
 
     Vec2 position() const { return pos_; }
     Vec2 velocity() const { return vel_; }
@@ -67,7 +67,7 @@ private:
     float angVel_ = 0.0f;
 
     float mass_ = 1.0f;
-    float inertia_ = 1.75f;
+    float inertia_ = 1.85f;
 
     Wheel rearWheel_;
     Wheel frontWheel_;
@@ -79,8 +79,8 @@ private:
 
     float flipTimer_ = 0.0f;
     bool isFlipped_ = false;
-    float brakeHoldTimer_ = 0.0f; // تاخیر مکث کامل قبل از دنده عقب
-    bool settled_ = false;        // قفل ضد لرزش در حالت ایستاده کامل
+    float brakeHoldTimer_ = 0.0f;
+    bool settled_ = false;
     float maxDistance_ = 0.0f;
 };
 

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(Bombastic VERSION 0.4.0 LANGUAGES CXX)
+project(Bombastic VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,6 +9,7 @@ add_executable(bombastic
     src/main.cpp
     src/core/Input.cpp
     src/core/Renderer.cpp
+    src/core/SaveSystem.cpp
     src/world/Terrain.cpp
     src/world/WorldObjects.cpp
     src/entities/Particle.cpp
@@ -16,6 +17,9 @@ add_executable(bombastic
     src/entities/Player.cpp
     src/entities/Weapon.cpp
     src/entities/Enemy.cpp
+    src/game/HUD.cpp
+    src/game/Menu.cpp
+    src/game/Game.cpp
 )
 
 target_include_directories(bombastic PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)

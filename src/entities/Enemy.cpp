@@ -14,17 +14,13 @@ uint32_t EnemyManager::nextRand() {
 void EnemyManager::reset(int seed) {
     seed_ = seed;
     rng_ = static_cast<uint32_t>(seed * 9973 + 246813579);
-    nextSpawnX_ = 36.0f;
-    nextBossX_ = 320.0f;
+    nextSpawnX_ = 38.0f;
+    nextBossX_ = 1000.0f;
     bossCount_ = 0;
     bossActive_ = false;
     bossArenaMaxX_ = 1e9f;
     enemies_.clear();
     enemyBullets_.clear();
-}
-
-bool EnemyManager::isBossActive() const {
-    return bossActive_;
 }
 
 float EnemyManager::bossHpRatio() const {
@@ -39,53 +35,50 @@ float EnemyManager::bossHpRatio() const {
 void EnemyManager::spawnWaveAt(float x, const Terrain& terrain) {
     if (terrain.isPit(x) || terrain.isNearPitEdge(x)) return;
 
-    float difficulty = clampVal(x / 500.0f, 0.0f, 1.0f);
+    float difficulty = clampVal(x / 750.0f, 0.0f, 1.0f);
     uint32_t roll = nextRand() % 100u;
 
     if (roll < 42u) {
-        // Bit-Goomba (1 یا 2 عدد روی تپه)
-        int count = (difficulty > 0.35f && (nextRand() % 2u == 0u)) ? 2 : 1;
+        int count = (difficulty > 0.30f && (nextRand() % 2u == 0u)) ? 2 : 1;
         for (int i = 0; i < count; ++i) {
-            float ex = x + static_cast<float>(i) * 3.2f;
+            float ex = x + static_cast<float>(i) * 3.4f;
             if (terrain.isPit(ex)) continue;
             Enemy e{};
             e.type = EnemyType::BitGoomba;
-            e.pos = {ex, terrain.heightAt(ex) + 0.65f};
-            e.vel = {-3.2f - difficulty * 1.6f, 0.0f};
+            e.pos = {ex, terrain.heightAt(ex) + 0.90f};
+            e.vel = {-2.8f - difficulty * 1.4f, 0.0f};
             e.maxHp = 22.0f + difficulty * 18.0f;
             e.hp = e.maxHp;
-            e.halfW = 0.72f;
-            e.halfH = 0.65f;
+            e.halfW = 0.75f;
+            e.halfH = 0.72f;
             enemies_.push_back(e);
         }
     } else if (roll < 78u) {
-        // Glitch-Drone (پرنده Space Shooter)
-        int count = (difficulty > 0.45f && (nextRand() % 2u == 0u)) ? 2 : 1;
+        int count = (difficulty > 0.40f && (nextRand() % 2u == 0u)) ? 2 : 1;
         for (int i = 0; i < count; ++i) {
-            float ex = x + static_cast<float>(i) * 4.5f;
+            float ex = x + static_cast<float>(i) * 4.6f;
             Enemy e{};
             e.type = EnemyType::GlitchDrone;
-            e.baseAlt = 4.6f + static_cast<float>(i) * 1.4f;
+            e.baseAlt = 4.8f + static_cast<float>(i) * 1.4f;
             e.pos = {ex, terrain.baseHillHeight(ex) + e.baseAlt};
-            e.vel = {-3.6f - difficulty * 1.5f, 0.0f};
+            e.vel = {-3.2f - difficulty * 1.4f, 0.0f};
             e.maxHp = 34.0f + difficulty * 24.0f;
             e.hp = e.maxHp;
-            e.halfW = 0.90f;
-            e.halfH = 0.68f;
-            e.fireTimer = 1.1f + static_cast<float>(i) * 0.5f;
+            e.halfW = 0.92f;
+            e.halfH = 0.72f;
+            e.fireTimer = 1.35f + static_cast<float>(i) * 0.5f;
             e.phase = static_cast<float>(nextRand() % 628u) * 0.01f;
             enemies_.push_back(e);
         }
     } else {
-        // Bunker-Turret (سنگرگرفته با سپر جلویی)
         Enemy e{};
         e.type = EnemyType::BunkerTurret;
-        e.pos = {x, terrain.heightAt(x) + 0.72f};
+        e.pos = {x, terrain.heightAt(x) + 0.95f};
         e.maxHp = 48.0f + difficulty * 28.0f;
         e.hp = e.maxHp;
         e.halfW = 0.95f;
-        e.halfH = 0.75f;
-        e.fireTimer = 1.4f;
+        e.halfH = 0.80f;
+        e.fireTimer = 1.6f;
         enemies_.push_back(e);
     }
 }
@@ -99,11 +92,11 @@ void EnemyManager::spawnBossAt(float x, const Terrain& terrain) {
     b.type = EnemyType::CoreBreaker;
     b.baseAlt = 6.2f;
     b.pos = {x + 14.0f, terrain.baseHillHeight(x) + b.baseAlt};
-    b.maxHp = 360.0f + static_cast<float>(bossCount_ - 1) * 180.0f;
+    b.maxHp = 420.0f + static_cast<float>(bossCount_ - 1) * 200.0f;
     b.hp = b.maxHp;
-    b.halfW = 2.25f;
-    b.halfH = 1.35f;
-    b.fireTimer = 1.5f;
+    b.halfW = 2.35f;
+    b.halfH = 1.40f;
+    b.fireTimer = 1.6f;
     b.phase = 0.0f;
     enemies_.push_back(b);
 }
@@ -114,7 +107,7 @@ void EnemyManager::handleEnemyDeath(const Enemy& e, bool stompBonus, int comboMu
     int basePts = 100;
     if (e.type == EnemyType::GlitchDrone) basePts = 150;
     else if (e.type == EnemyType::BunkerTurret) basePts = 220;
-    else if (e.type == EnemyType::CoreBreaker) basePts = 1500;
+    else if (e.type == EnemyType::CoreBreaker) basePts = 2000;
 
     int totalPts = basePts * comboMultiplier * (stompBonus ? 2 : 1);
     fb.scoreGained += totalPts;
@@ -125,26 +118,24 @@ void EnemyManager::handleEnemyDeath(const Enemy& e, bool stompBonus, int comboMu
         bossArenaMaxX_ = 1e9f;
         fb.bossDefeated = true;
         vehicle.addFuel(100.0f);
-        vehicle.healHull(45.0f);
-        camera.addShake(2.4f, 0.40f);
-        particles.spawnExplosion(e.pos, Palette::NeonMagenta, Palette::NeonYellow, 22, 11.0f);
+        vehicle.healHull(50.0f);
+        camera.addShake(2.2f, 0.35f);
+        particles.spawnExplosion(e.pos, Palette::NeonMagenta, Palette::NeonYellow, 22, 10.5f);
         particles.spawnFloatingText(e.pos + Vec2{0.0f, 1.5f},
-            "CORE-BREAKER DESTROYED! +" + std::to_string(totalPts), Palette::NeonYellow, 2.2f);
+            "CORE-BREAKER DESTROYED! +" + std::to_string(totalPts), Palette::NeonYellow, 2.3f);
 
-        // جایزه بزرگ باس: چیپ ارتقای سلاح + ۳ سکه
         world.spawnItem(e.pos, {0.0f, 4.5f}, ItemType::WeaponChip, false);
         for (int i = -1; i <= 1; ++i) {
             world.spawnItem(e.pos + Vec2{static_cast<float>(i) * 1.4f, 0.0f},
-                            {static_cast<float>(i) * 2.5f, 5.5f}, ItemType::Coin, false);
+                            {static_cast<float>(i) * 2.4f, 5.5f}, ItemType::Coin, false);
         }
     } else {
-        camera.addShake(0.55f, 0.08f);
-        particles.spawnExplosion(e.pos, Palette::NeonOrange, Palette::NeonYellow, 9, 7.0f);
-        std::string label = stompBonus ? ("STOMP! +" + std::to_string(totalPts)) : ("+" + std::to_string(totalPts));
-        particles.spawnFloatingText(e.pos + Vec2{0.0f, 0.9f}, label,
+        camera.addShake(0.45f, 0.07f);
+        particles.spawnExplosion(e.pos, Palette::NeonOrange, Palette::NeonYellow, 9, 6.5f);
+        std::string label = stompBonus ? ("STOMP 2x! +" + std::to_string(totalPts)) : ("+" + std::to_string(totalPts));
+        particles.spawnFloatingText(e.pos + Vec2{0.0f, 1.0f}, label,
                                     stompBonus ? Palette::NeonGreen : Palette::NeonYellow, 0.95f);
 
-        // شانس ریزش سکه یا بنزین از دشمنان
         uint32_t drop = nextRand() % 100u;
         if (drop < 24u) {
             world.spawnItem(e.pos, {0.0f, 4.5f}, ItemType::Coin, false);
@@ -173,25 +164,23 @@ CombatFeedback EnemyManager::update(float dt, float focusX, int comboMultiplier,
                                     Camera& camera, ParticleSystem& particles) {
     CombatFeedback fb{};
 
-    // ۱. تولید دشمنان و مینی‌باس در طول مسیر
     if (!bossActive_ && focusX >= nextBossX_ - 18.0f) {
         spawnBossAt(nextBossX_, terrain);
-        particles.spawnFloatingText({nextBossX_ + 6.0f, terrain.baseHillHeight(nextBossX_) + 6.0f},
-                                    "WARNING: CORE-BREAKER INCOMING!", Palette::NeonRed, 2.4f);
-        nextBossX_ += 420.0f;
+        particles.spawnFloatingText({nextBossX_ + 6.0f, terrain.baseHillHeight(nextBossX_) + 6.5f},
+                                    "WARNING: CORE-BREAKER INCOMING!", Palette::NeonRed, 2.5f);
+        nextBossX_ += 1000.0f;
     }
 
     if (!bossActive_) {
         while (nextSpawnX_ < focusX + 42.0f) {
             spawnWaveAt(nextSpawnX_, terrain);
-            float spacing = lerpf(24.0f, 15.0f, clampVal(nextSpawnX_ / 600.0f, 0.0f, 1.0f));
+            float spacing = lerpf(26.0f, 16.0f, clampVal(nextSpawnX_ / 800.0f, 0.0f, 1.0f));
             nextSpawnX_ += spacing;
         }
     }
 
     Vec2 targetPos = player.isInVehicle() ? vehicle.position() : player.centerWorldPos();
 
-    // ۲. هوش مصنوعی و حرکت دشمنان
     for (auto& e : enemies_) {
         if (!e.alive) continue;
         if (e.hitFlash > 0.0f) e.hitFlash = std::max(0.0f, e.hitFlash - dt);
@@ -203,11 +192,10 @@ CombatFeedback EnemyManager::update(float dt, float focusX, int comboMultiplier,
                 e.vel.x = -e.vel.x;
                 e.pos.x += e.vel.x * dt * 2.0f;
             } else {
-                e.pos.y = terrain.heightAt(e.pos.x) + e.halfH;
+                e.pos.y = terrain.heightAt(e.pos.x) + 0.90f;
             }
         } else if (e.type == EnemyType::GlitchDrone) {
-            // نزدیک شدن و سپس مانور سینوسی در جلوی بازیکن
-            float desiredX = targetPos.x + 9.5f;
+            float desiredX = targetPos.x + 10.5f;
             if (e.pos.x > desiredX + 4.0f) {
                 e.pos.x += e.vel.x * dt;
             } else {
@@ -218,48 +206,47 @@ CombatFeedback EnemyManager::update(float dt, float focusX, int comboMultiplier,
 
             e.fireTimer -= dt;
             if (e.fireTimer <= 0.0f && std::abs(e.pos.x - targetPos.x) < 22.0f) {
-                e.fireTimer = 2.0f;
+                e.fireTimer = 2.2f;
                 Vec2 toTarget = (targetPos - e.pos).normalized();
-                enemyBullets_.push_back({e.pos + toTarget * 0.9f, toTarget * 14.5f, 13.0f, 3.2f, false, true});
+                // سرعت متعادل برای جاخالی دادن واقعی
+                enemyBullets_.push_back({e.pos + toTarget * 0.9f, toTarget * 10.2f, 13.0f, 3.6f, false, true});
             }
         } else if (e.type == EnemyType::BunkerTurret) {
-            e.pos.y = terrain.heightAt(e.pos.x) + e.halfH;
+            e.pos.y = terrain.heightAt(e.pos.x) + 0.95f;
             e.fireTimer -= dt;
             float dist = std::abs(e.pos.x - targetPos.x);
             if (e.fireTimer <= 0.0f && dist < 20.0f && targetPos.x < e.pos.x + 2.0f) {
-                e.fireTimer = 1.85f;
+                e.fireTimer = 2.0f;
                 Vec2 toTarget = (targetPos - (e.pos + Vec2{-0.8f, 0.2f})).normalized();
-                enemyBullets_.push_back({e.pos + Vec2{-0.9f, 0.2f}, toTarget * 16.5f, 15.0f, 2.8f, false, true});
+                enemyBullets_.push_back({e.pos + Vec2{-0.9f, 0.2f}, toTarget * 11.2f, 15.0f, 3.2f, false, true});
             }
         } else if (e.type == EnemyType::CoreBreaker) {
-            // مینی‌باس: شناور هوشمند جلوتر از بازیکن با الگوهای شلیک موجی
-            float goalX = clampVal(targetPos.x + 11.5f, bossArenaMaxX_ - 14.0f, bossArenaMaxX_ + 2.0f);
+            float goalX = clampVal(targetPos.x + 12.0f, bossArenaMaxX_ - 14.0f, bossArenaMaxX_ + 2.0f);
             e.pos.x = lerpf(e.pos.x, goalX, 2.2f * dt);
-            float goalY = terrain.baseHillHeight(e.pos.x) + 5.8f + std::sin(e.phase * 0.7f) * 1.8f;
+            float goalY = terrain.baseHillHeight(e.pos.x) + 6.0f + std::sin(e.phase * 0.7f) * 1.8f;
             e.pos.y = lerpf(e.pos.y, goalY, 2.8f * dt);
 
             e.fireTimer -= dt;
             if (e.fireTimer <= 0.0f) {
                 bool enraged = (e.hp < e.maxHp * 0.5f);
-                e.fireTimer = enraged ? 1.25f : 1.75f;
+                e.fireTimer = enraged ? 1.40f : 1.90f;
                 Vec2 toTarget = (targetPos - e.pos).normalized();
                 float baseAng = std::atan2(toTarget.y, toTarget.x);
                 int shots = enraged ? 5 : 3;
-                float spread = enraged ? 0.22f : 0.26f;
+                float spread = enraged ? 0.23f : 0.27f;
                 int half = shots / 2;
                 for (int i = -half; i <= half; ++i) {
                     float a = baseAng + static_cast<float>(i) * spread;
                     enemyBullets_.push_back({
                         e.pos + Vec2{0.0f, -0.8f},
-                        Vec2{std::cos(a), std::sin(a)} * (enraged ? 16.0f : 13.5f),
-                        18.0f, 3.6f, true, true
+                        Vec2{std::cos(a), std::sin(a)} * (enraged ? 11.5f : 9.8f),
+                        18.0f, 4.2f, true, true
                     });
                 }
             }
         }
     }
 
-    // ۳. برخورد گلوله‌های بازیکن با دشمنان
     for (auto& proj : weapon.projectiles()) {
         if (!proj.alive) continue;
         for (auto& e : enemies_) {
@@ -267,7 +254,6 @@ CombatFeedback EnemyManager::update(float dt, float focusX, int comboMultiplier,
             if (std::abs(proj.pos.x - e.pos.x) <= (e.halfW + proj.radius) &&
                 std::abs(proj.pos.y - e.pos.y) <= (e.halfH + proj.radius)) {
 
-                // سپر جلویی Bunker-Turret: تیرهای مستقیم Lv1-Lv3 از روبه‌رو کمانه می‌کنند!
                 bool blockedByShield = (e.type == EnemyType::BunkerTurret) &&
                                        (proj.level <= 3) &&
                                        (proj.vel.x > 0.0f) &&
@@ -277,7 +263,7 @@ CombatFeedback EnemyManager::update(float dt, float focusX, int comboMultiplier,
                 if (blockedByShield) {
                     proj.alive = false;
                     particles.spawnHitSpark(proj.pos, Palette::NeonCyan, 4);
-                    particles.spawnFloatingText(e.pos + Vec2{-0.6f, 1.1f}, "SHIELD!", Palette::NeonCyan, 0.55f);
+                    particles.spawnFloatingText(e.pos + Vec2{-0.6f, 1.2f}, "SHIELD!", Palette::NeonCyan, 0.55f);
                     break;
                 }
 
@@ -286,7 +272,6 @@ CombatFeedback EnemyManager::update(float dt, float focusX, int comboMultiplier,
                 proj.alive = false;
                 particles.spawnHitSpark(proj.pos, Palette::NeonYellow, 3);
 
-                // انفجار محدود پلاسمای Lv.4
                 if (proj.level == 4) {
                     particles.spawnExplosion(proj.pos, Palette::NeonMagenta, Palette::NeonYellow, 7, 5.5f);
                     for (auto& other : enemies_) {
@@ -311,12 +296,11 @@ CombatFeedback EnemyManager::update(float dt, float focusX, int comboMultiplier,
         }
     }
 
-    // ۴. برخورد پرتو لیزر Lv.5 با دشمنان (نافذ و عبور از سپر!)
     const LaserBeam& beam = weapon.laserBeam();
     if (beam.active) {
         for (auto& e : enemies_) {
             if (!e.alive) continue;
-            float hitRad = std::max(e.halfW, e.halfH) + 0.45f;
+            float hitRad = std::max(e.halfW, e.halfH) + 0.50f;
             if (pointToSegmentDistSq(e.pos, beam.start, beam.end) <= hitRad * hitRad) {
                 e.hp -= beam.damagePerSec * dt;
                 e.hitFlash = 0.08f;
@@ -328,15 +312,13 @@ CombatFeedback EnemyManager::update(float dt, float focusX, int comboMultiplier,
         }
     }
 
-    // ۵. برخورد مستقیم دشمنان با بازیکن (له کردن قارچ‌خوری / زیر گرفتن با ماشین)
     for (auto& e : enemies_) {
         if (!e.alive) continue;
 
         if (player.isInVehicle()) {
             Vec2 d = e.pos - vehicle.position();
-            if (std::abs(d.x) <= (e.halfW + 1.95f) && std::abs(d.y) <= (e.halfH + 1.15f)) {
+            if (std::abs(d.x) <= (e.halfW + 2.25f) && std::abs(d.y) <= (e.halfH + 1.30f)) {
                 if (e.type == EnemyType::BitGoomba && std::abs(vehicle.velocity().x) > 5.0f) {
-                    // زیر گرفتن Goomba با سرعت بالا
                     e.alive = false;
                     vehicle.damage(4.0f);
                     handleEnemyDeath(e, false, comboMultiplier, world, vehicle, camera, particles, fb);
@@ -344,7 +326,7 @@ CombatFeedback EnemyManager::update(float dt, float focusX, int comboMultiplier,
                     vehicle.damage(e.type == EnemyType::CoreBreaker ? 25.0f : 14.0f);
                     Vec2 pushDir = (vehicle.position() - e.pos).normalized();
                     vehicle.applyImpulse(pushDir * 6.5f + Vec2{0.0f, 2.5f}, vehicle.position());
-                    camera.addShake(1.4f, 0.16f);
+                    camera.addShake(1.3f, 0.16f);
                     fb.playerOrRoverHit = true;
                     if (e.type == EnemyType::BitGoomba) {
                         e.alive = false;
@@ -357,19 +339,18 @@ CombatFeedback EnemyManager::update(float dt, float focusX, int comboMultiplier,
             if (std::abs(pc.x - e.pos.x) <= (e.halfW + Player::HALF_WIDTH) &&
                 std::abs(pc.y - e.pos.y) <= (e.halfH + Player::HEIGHT * 0.5f)) {
 
-                // مکانیک کلاسیک قارچ‌خور: پریدن روی سر دشمن!
                 bool isStomp = (e.type != EnemyType::CoreBreaker) &&
-                               (player.velocity().y < -1.0f) &&
-                               (player.position().y >= e.pos.y + e.halfH * 0.15f);
+                               (player.velocity().y < -0.8f) &&
+                               (player.position().y >= e.pos.y + e.halfH * 0.05f);
 
                 if (isStomp) {
                     e.alive = false;
-                    player.bounceFromStomp(11.5f);
+                    player.bounceFromStomp(11.6f);
                     handleEnemyDeath(e, true, comboMultiplier, world, vehicle, camera, particles, fb);
                 } else if (player.takeDamage(20.0f)) {
                     Vec2 kb = (pc.x < e.pos.x) ? Vec2{-6.5f, 5.5f} : Vec2{6.5f, 5.5f};
                     player.applyImpulse(kb);
-                    camera.addShake(1.5f, 0.18f);
+                    camera.addShake(1.4f, 0.18f);
                     fb.playerOrRoverHit = true;
                     fb.dropWeaponChip = true;
                     fb.chipDropPos = pc;
@@ -378,7 +359,6 @@ CombatFeedback EnemyManager::update(float dt, float focusX, int comboMultiplier,
         }
     }
 
-    // ۶. آپدیت گلوله‌های دشمن و برخورد با خودرو / بازیکن
     for (auto& b : enemyBullets_) {
         if (!b.alive) continue;
         b.pos += b.vel * dt;
@@ -393,28 +373,27 @@ CombatFeedback EnemyManager::update(float dt, float focusX, int comboMultiplier,
 
         if (player.isInVehicle()) {
             Vec2 d = b.pos - vehicle.position();
-            if (std::abs(d.x) <= 2.15f && std::abs(d.y) <= 1.20f) {
+            if (std::abs(d.x) <= 2.35f && std::abs(d.y) <= 1.35f) {
                 b.alive = false;
                 vehicle.damage(b.damage);
-                camera.addShake(b.heavy ? 1.4f : 0.7f, 0.12f);
+                camera.addShake(b.heavy ? 1.3f : 0.6f, 0.12f);
                 particles.spawnHitSpark(b.pos, Palette::NeonRed, 4);
                 fb.playerOrRoverHit = true;
 
-                // اگر سپر ماشین ضعیف شده یا تیر باس خورد، ضربه به راننده هم منتقل و چیپ سلاح پرتاب می‌شود
                 if (b.heavy || vehicle.hull() < 30.0f) {
                     if (player.takeDamage(b.heavy ? 12.0f : 8.0f)) {
                         fb.dropWeaponChip = true;
-                        fb.chipDropPos = vehicle.position() + Vec2{0.0f, 1.5f};
+                        fb.chipDropPos = vehicle.position() + Vec2{0.0f, 1.8f};
                     }
                 }
             }
         } else {
             Vec2 pc = player.centerWorldPos();
-            if (std::abs(b.pos.x - pc.x) <= 0.75f && std::abs(b.pos.y - pc.y) <= 0.95f) {
+            if (std::abs(b.pos.x - pc.x) <= 0.78f && std::abs(b.pos.y - pc.y) <= 1.05f) {
                 b.alive = false;
                 particles.spawnHitSpark(b.pos, Palette::NeonRed, 4);
                 if (player.takeDamage(b.damage)) {
-                    camera.addShake(1.2f, 0.15f);
+                    camera.addShake(1.1f, 0.15f);
                     fb.playerOrRoverHit = true;
                     fb.dropWeaponChip = true;
                     fb.chipDropPos = pc;
@@ -423,8 +402,7 @@ CombatFeedback EnemyManager::update(float dt, float focusX, int comboMultiplier,
         }
     }
 
-    // پاک‌سازی دشمنان و گلوله‌های خارج از محدوده
-    const float cullX = focusX - 55.0f;
+    const float cullX = focusX - 58.0f;
     enemies_.erase(std::remove_if(enemies_.begin(), enemies_.end(), [cullX](const Enemy& e) {
         return !e.alive || (e.type != EnemyType::CoreBreaker && e.pos.x < cullX);
     }), enemies_.end());
@@ -451,50 +429,49 @@ void EnemyManager::render(Renderer& renderer, const Camera& cam, float elapsedTi
         bool flash = (e.hitFlash > 0.0f);
 
         if (e.type == EnemyType::BitGoomba) {
-            Color c = flash ? Palette::White : Palette::NeonRed;
-            if (sy - 1 >= hudH) renderer.drawTextOverlay(sx - 2, sy - 1, "/###\\", c, true, false);
-            if (sy     >= hudH) renderer.drawTextOverlay(sx - 2, sy,     "|o_o|", flash ? Palette::White : Palette::NeonOrange, true, false);
-            if (sy + 1 >= hudH) renderer.drawTextOverlay(sx - 2, sy + 1, anim ? " d b " : " b d ", Palette::White, true, false);
+            Color bg = flash ? Palette::White : Color{118, 34, 24};
+            if (sy - 1 >= hudH) renderer.drawText(sx - 2, sy - 1, "/###\\", Palette::NeonOrange, bg, true, false);
+            if (sy     >= hudH) renderer.drawText(sx - 2, sy,     "|o_o|", Palette::White, Color{155, 58, 36}, true, false);
+            if (sy + 1 >= hudH) renderer.drawTextOverlay(sx - 2, sy + 1, anim ? " d b " : " b d ", Palette::NeonYellow, true, false);
         } else if (e.type == EnemyType::GlitchDrone) {
-            Color c = flash ? Palette::White : Palette::NeonMagenta;
-            if (sy - 1 >= hudH) renderer.drawTextOverlay(sx - 2, sy - 1, "\\_=_/", c, true, false);
-            if (sy     >= hudH) renderer.drawTextOverlay(sx - 3, sy,     "<[(@)]>", flash ? Palette::White : Palette::NeonRed, true, false);
-            if (sy + 1 >= hudH) renderer.drawTextOverlay(sx - 2, sy + 1, anim ? " / \\ " : " | | ", Palette::NeonYellow, true, false);
+            Color bg = flash ? Palette::White : Color{76, 18, 86};
+            if (sy - 1 >= hudH) renderer.drawTextOverlay(sx - 2, sy - 1, "\\_=_/", Palette::NeonMagenta, true, false);
+            if (sy     >= hudH) renderer.drawText(sx - 3, sy, "<[(@)]>", Palette::NeonYellow, bg, true, false);
+            if (sy + 1 >= hudH) renderer.drawTextOverlay(sx - 2, sy + 1, anim ? " / \\ " : " | | ", Palette::NeonRed, true, false);
         } else if (e.type == EnemyType::BunkerTurret) {
-            Color c = flash ? Palette::White : Palette::NeonOrange;
+            Color bg = flash ? Palette::White : Color{68, 42, 24};
             if (sy - 1 >= hudH) {
-                renderer.drawTextOverlay(sx - 3, sy - 1, "||", Palette::NeonCyan, true, false);
-                renderer.drawTextOverlay(sx - 1, sy - 1, " /=\\", c, true, false);
+                renderer.drawText(sx - 3, sy - 1, "||", Palette::White, Color{18, 118, 152}, true, false);
+                renderer.drawText(sx - 1, sy - 1, " /=\\", Palette::NeonOrange, bg, true, false);
             }
             if (sy >= hudH) {
-                renderer.drawTextOverlay(sx - 3, sy, "||", Palette::NeonCyan, true, false);
-                renderer.drawTextOverlay(sx - 1, sy, "=[#]", Palette::NeonRed, true, false);
+                renderer.drawText(sx - 3, sy, "||", Palette::White, Color{18, 118, 152}, true, false);
+                renderer.drawText(sx - 1, sy, "=[#]", Palette::NeonRed, bg, true, false);
             }
             if (sy + 1 >= hudH) {
-                renderer.drawTextOverlay(sx - 3, sy + 1, "||", Palette::NeonCyan, true, false);
-                renderer.drawTextOverlay(sx - 1, sy + 1, "/===", c, true, false);
+                renderer.drawText(sx - 3, sy + 1, "||", Palette::White, Color{18, 118, 152}, true, false);
+                renderer.drawText(sx - 1, sy + 1, "/===", Palette::GrayDim, bg, true, false);
             }
         } else if (e.type == EnemyType::CoreBreaker) {
-            Color hullC = flash ? Palette::White : Palette::NeonMagenta;
-            Color coreC = anim ? Palette::NeonYellow : Palette::NeonRed;
-            if (sy - 2 >= hudH) renderer.drawTextOverlay(sx - 8, sy - 2, "   __/=====\\__   ", hullC, true, false);
-            if (sy - 1 >= hudH) renderer.drawTextOverlay(sx - 8, sy - 1, " _/ 01CORE10  \\_ ", hullC, true, false);
-            if (sy     >= hudH) renderer.drawTextOverlay(sx - 8, sy,     "<|=[((  @  ))]=|>", coreC, true, false);
-            if (sy + 1 >= hudH) renderer.drawTextOverlay(sx - 8, sy + 1, " \\_  \\=====/  _/ ", hullC, true, false);
+            Color hullBg = flash ? Palette::White : Color{82, 16, 68};
+            Color coreBg = anim ? Color{175, 32, 48} : Color{125, 22, 72};
+            if (sy - 2 >= hudH) renderer.drawTextOverlay(sx - 8, sy - 2, "   __/=====\\__   ", Palette::NeonMagenta, true, false);
+            if (sy - 1 >= hudH) renderer.drawText(sx - 8, sy - 1, " _/ 01CORE10  \\_ ", Palette::White, hullBg, true, false);
+            if (sy     >= hudH) renderer.drawText(sx - 8, sy,     "<|=[((  @  ))]=|>", Palette::NeonYellow, coreBg, true, false);
+            if (sy + 1 >= hudH) renderer.drawText(sx - 8, sy + 1, " \\_  \\=====/  _/ ", Palette::White, hullBg, true, false);
             if (sy + 2 >= hudH) renderer.drawTextOverlay(sx - 8, sy + 2, "   \\v/  V  \\v/   ", Palette::NeonOrange, true, false);
         }
     }
 
-    // گلوله‌های دشمن (قرمز روشن و واضح)
     for (const auto& b : enemyBullets_) {
         if (!b.alive) continue;
         int sx = 0, sy = 0;
         cam.worldToScreen(b.pos, w, h, sx, sy);
         if (sy < hudH || sy >= h || sx < 0 || sx >= w) continue;
         if (b.heavy) {
-            renderer.drawTextOverlay(sx - 1, sy, "(o)", Palette::NeonRed, true, false);
+            renderer.drawText(sx - 1, sy, "(o)", Palette::White, Color{175, 24, 38}, true, false);
         } else {
-            renderer.putCharOverlay(sx, sy, 'O', Palette::NeonRed, true, false);
+            renderer.putCell(sx, sy, 'O', Palette::NeonYellow, Color{175, 24, 38}, true, false);
         }
     }
 }

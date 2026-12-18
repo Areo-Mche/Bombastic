@@ -54,7 +54,7 @@ struct Collectible {
     bool collected = false;
     bool floating = false;
     float bobPhase = 0.0f;
-    float timeLeft = -1.0f; // < 0 یعنی دائمی؛ > 0 برای چیپ سلاح افتاده (۵ ثانیه فرصت بازیابی)
+    float timeLeft = -1.0f; // 4 ثانیه برای چیپ افتاده هنگام ضربه
 };
 
 struct WorldEvent {
@@ -62,6 +62,7 @@ struct WorldEvent {
     Color color = Palette::NeonYellow;
     Vec2 worldPos{0.0f, 0.0f};
     int scoreDelta = 0;
+    int coinsDelta = 0;
     float fuelDelta = 0.0f;
     int wrenchDelta = 0;
     int weaponDelta = 0;
@@ -99,8 +100,8 @@ private:
     uint32_t hashInt(int v) const;
 
     int seed_ = 42;
-    float nextChunkX_ = 22.0f;
-    float nextGateX_ = 92.0f;
+    float nextChunkX_ = 20.0f;
+    float nextGateX_ = 115.0f;
     int nextGateId_ = 1;
 
     std::vector<Platform> platforms_;

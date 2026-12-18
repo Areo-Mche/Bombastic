@@ -14,10 +14,10 @@
 namespace bombastic {
 
 enum class EnemyType {
-    BitGoomba,     // دشمن زمینی قابل له کردن با پرش قارچ‌خور یا زیر گرفتن با ماشین
-    GlitchDrone,   // دشمن پرنده با الگوی سینوسی و شلیک سبک Space Shooter
-    BunkerTurret,  // دشمن سنگرگرفته با سپر جلویی (باید از بالا، کمانه Lv.4 یا لیزر Lv.5 زد)
-    CoreBreaker    // مینی‌باس عظیم باینری
+    BitGoomba,
+    GlitchDrone,
+    BunkerTurret,
+    CoreBreaker
 };
 
 struct Enemy {
@@ -26,7 +26,7 @@ struct Enemy {
     Vec2 vel{0.0f, 0.0f};
     float hp = 30.0f;
     float maxHp = 30.0f;
-    float halfW = 0.70f;
+    float halfW = 0.72f;
     float halfH = 0.75f;
     float fireTimer = 1.5f;
     float phase = 0.0f;
@@ -39,7 +39,7 @@ struct EnemyBullet {
     Vec2 pos;
     Vec2 vel;
     float damage = 14.0f;
-    float life = 3.0f;
+    float life = 3.5f;
     bool heavy = false;
     bool alive = true;
 };
@@ -64,9 +64,10 @@ public:
 
     void render(Renderer& renderer, const Camera& cam, float elapsedTime) const;
 
-    bool isBossActive() const;
+    bool isBossActive() const { return bossActive_; }
     float bossHpRatio() const;
     float bossArenaBarrierX() const { return bossActive_ ? bossArenaMaxX_ : 1e9f; }
+    float nextBossDistance() const { return nextBossX_; }
 
 private:
     void spawnWaveAt(float x, const Terrain& terrain);
@@ -76,8 +77,8 @@ private:
                           ParticleSystem& particles, CombatFeedback& fb);
 
     int seed_ = 42;
-    float nextSpawnX_ = 36.0f;
-    float nextBossX_ = 320.0f;
+    float nextSpawnX_ = 38.0f;
+    float nextBossX_ = 1000.0f; // دقیقاً مطابق سناریو: مینی‌باس هر ۱۰۰۰ متر
     int bossCount_ = 0;
     bool bossActive_ = false;
     float bossArenaMaxX_ = 1e9f;

@@ -70,6 +70,17 @@ void Game::triggerGameOver(const std::string& reason) {
 }
 
 void Game::updatePlaying(float dt) {
+    // بازگشت مستقیم به منوی اصلی با کلید Q یا کلیک روی دکمه [Q: MENU] در گوشه بالا-راست
+    bool clickedMenuBtn = input_.isMouseLeftJustPressed() &&
+                          HUD::isMenuButtonHit(input_.mouseX(), input_.mouseY(), renderer_.width());
+    if (input_.justPressed(Key::Q) || clickedMenuBtn) {
+        audio_.stopAll();
+        audio_.play(SoundId::MenuMove);
+        highScores_ = SaveSystem::loadScores(Config::SAVE_FILE);
+        state_ = AppState::MainMenu;
+        return;
+    }
+
     if (input_.justPressed(Key::P) || input_.justPressed(Key::Escape)) {
         pauseSelection_ = 0;
         state_ = AppState::Paused;
@@ -94,7 +105,6 @@ void Game::updatePlaying(float dt) {
         audio_.play(SoundId::LandThud);
     }
 
-    // صدای بسیار نرم موتور هنگام گاز دادن
     if (gasPressed && !rover_.isDisabled() && !rover_.isOutOfFuel()) {
         engineAudioTimer_ -= dt;
         if (engineAudioTimer_ <= 0.0f) {
@@ -105,7 +115,6 @@ void Game::updatePlaying(float dt) {
         engineAudioTimer_ = 0.0f;
     }
 
-    // بوق هشدار خیلی ملایم هنگام کم بودن سوخت
     if (rover_.fuel() > 0.0f && rover_.fuel() < 18.0f) {
         lowFuelAudioTimer_ -= dt;
         if (lowFuelAudioTimer_ <= 0.0f) {
@@ -127,7 +136,6 @@ void Game::updatePlaying(float dt) {
     events_.clear();
     player_.update(dt, pin, terrain_, world_, rover_, events_);
 
-    // افکت صوتی خروج/ورود ماشین، پرش ماریو و تیک تعمیر
     if (wasInVehicle != player_.isInVehicle()) {
         audio_.play(SoundId::ExitBoard);
     } else if (!player_.isInVehicle() && wasGrounded && !player_.isGrounded() && player_.velocity().y > 8.0f) {
@@ -144,12 +152,10 @@ void Game::updatePlaying(float dt) {
         repairAudioTimer_ = 0.0f;
     }
 
-    // به‌روزرسانی دوربین
     Vec2 camTarget = player_.isInVehicle() ? rover_.position() : player_.centerWorldPos();
     Vec2 camVel = player_.isInVehicle() ? rover_.velocity() : player_.velocity();
     camera_.update(camTarget, camVel, dt);
 
-    // نشانه‌گیری ۳۶۰ درجه با ماوس یا کلیدهای جهت‌دار
     const int w = renderer_.width();
     const int h = renderer_.height();
     Vec2 gunOrigin = player_.weaponOriginWorldPos(rover_);
@@ -166,8 +172,9 @@ void Game::updatePlaying(float dt) {
         if (input_.isDown(Key::Down) || input_.isDown(Key::Right)) aimAngle_ -= aimRotSpeed * dt;
     }
 
-    // شلیک سلاح + صداهای اختصاصی هر سطح سلاح
-    bool wantFire = input_.isMouseLeftDown() || input_.isDown(Key::J) || input_.isDown(Key::Shift);
+    // جلوگیری از شلیک تصادفی هنگام کلیک روی نوار HUD بالای صفحه
+    bool mouseInPlayArea = !input_.isMouseActive() || (input_.mouseY() >= Config::HUD_HEIGHT);
+    bool wantFire = (input_.isMouseLeftDown() && mouseInPlayArea) || input_.isDown(Key::J) || input_.isDown(Key::Shift);
     WeaponAudioEvents wAudio = weapon_.update(dt, wantFire, aimAngle_, comboMultiplier_, terrain_,
                                               world_, rover_, player_, camera_, particles_, events_);
     if (wAudio.fired) {
@@ -188,7 +195,6 @@ void Game::updatePlaying(float dt) {
         laserAudioTimer_ = 0.0f;
     }
 
-    // پردازش رویدادهای جهان و پخش افکت صوتی متناسب با هر آیتم
     for (const auto& ev : events_) {
         bonusScore_ += ev.scoreDelta;
         coinsCollected_ += ev.coinsDelta;
@@ -216,7 +222,6 @@ void Game::updatePlaying(float dt) {
         }
     }
 
-    // دشمنان، باس، کمبو و صداهای مبارزه
     CombatFeedback fb = enemies_.update(dt, focusX, comboMultiplier_, terrain_, world_,
                                         rover_, player_, weapon_, camera_, particles_);
 
@@ -300,10 +305,6 @@ void Game::updateFixed(float dt, std::atomic<bool>& runningFlag) {
             state_ = AppState::MainMenu;
         }
     } else if (state_ == AppState::MainMenu) {
-        if (input_.justPressed(Key::A)) {
-            logoAnimEnabled_ = !logoAnimEnabled_;
-            audio_.play(SoundId::MenuMove);
-        }
         if (input_.justPressed(Key::W) || input_.justPressed(Key::Up)) {
             menuSelection_ = (menuSelection_ + 5) % 6;
             audio_.play(SoundId::MenuMove);
@@ -357,6 +358,11 @@ void Game::updateFixed(float dt, std::atomic<bool>& runningFlag) {
             audio_.play(SoundId::MenuMove);
             return;
         }
+        if (input_.justPressed(Key::Q)) {
+            audio_.stopAll();
+            state_ = AppState::MainMenu;
+            return;
+        }
         if (input_.justPressed(Key::W) || input_.justPressed(Key::Up)) {
             pauseSelection_ = (pauseSelection_ + 3) % 4;
             audio_.play(SoundId::MenuMove);
@@ -382,7 +388,7 @@ void Game::updateFixed(float dt, std::atomic<bool>& runningFlag) {
     } else if (state_ == AppState::GameOver) {
         if (input_.justPressed(Key::Enter) || input_.justPressed(Key::R)) {
             startNewRun();
-        } else if (input_.justPressed(Key::Escape)) {
+        } else if (input_.justPressed(Key::Escape) || input_.justPressed(Key::Q)) {
             state_ = AppState::MainMenu;
             audio_.play(SoundId::MenuMove);
         }
@@ -392,15 +398,17 @@ void Game::updateFixed(float dt, std::atomic<bool>& runningFlag) {
 void Game::renderFrame() {
     renderer_.beginFrame(Palette::SkyDark);
 
+    const int bestScore = highScores_.empty() ? 0 : highScores_.front().score;
+
     if (state_ == AppState::Intro) {
         intro_.render(renderer_);
     } else if (state_ == AppState::MainMenu) {
-        menu_.renderMain(renderer_, menuSelection_, elapsed_, audio_.isEnabled(), logoAnimEnabled_);
+        menu_.renderMain(renderer_, menuSelection_, elapsed_, audio_.isEnabled(), bestScore);
     } else if (state_ == AppState::Controls) {
-        menu_.renderMain(renderer_, menuSelection_, elapsed_, audio_.isEnabled(), logoAnimEnabled_);
+        menu_.renderMain(renderer_, menuSelection_, elapsed_, audio_.isEnabled(), bestScore);
         menu_.renderControls(renderer_);
     } else if (state_ == AppState::Leaderboard) {
-        menu_.renderMain(renderer_, menuSelection_, elapsed_, audio_.isEnabled(), logoAnimEnabled_);
+        menu_.renderMain(renderer_, menuSelection_, elapsed_, audio_.isEnabled(), bestScore);
         menu_.renderLeaderboard(renderer_, highScores_);
     } else {
         const int w = renderer_.width();
@@ -437,7 +445,7 @@ void Game::renderFrame() {
         hs.soundEnabled = audio_.isEnabled();
         hs.outOfFuelTimer = outOfFuelTimer_;
         hs.outOfFuelWarning = (state_ == AppState::Playing) && rover_.isOutOfFuel() && (rover_.velocity().length() < 0.45f);
-        hud_.render(renderer_, rover_, player_, weapon_, enemies_, hs);
+        hud_.render(renderer_, terrain_, world_, rover_, player_, weapon_, enemies_, hs);
 
         if (state_ == AppState::Paused) {
             menu_.renderPause(renderer_, pauseSelection_, audio_.isEnabled());

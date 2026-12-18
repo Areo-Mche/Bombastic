@@ -5,6 +5,8 @@
 #include "entities/Player.hpp"
 #include "entities/Vehicle.hpp"
 #include "entities/Weapon.hpp"
+#include "world/Terrain.hpp"
+#include "world/WorldObjects.hpp"
 
 namespace bombastic {
 
@@ -22,9 +24,18 @@ class HUD {
 public:
     static std::string makeBar(float ratio, int len);
 
-    void render(Renderer& renderer, const Vehicle& vehicle, const Player& player,
+    // بررسی کلیک ماوس روی دکمه [Q: MENU] در گوشه بالا-راست
+    static bool isMenuButtonHit(int mouseX, int mouseY, int screenW);
+
+    void render(Renderer& renderer, const Terrain& terrain, const WorldObjects& world,
+                const Vehicle& vehicle, const Player& player,
                 const WeaponSystem& weapon, const EnemyManager& enemies,
                 const HudState& state) const;
+
+private:
+    void renderMinimap(Renderer& renderer, const Terrain& terrain, const WorldObjects& world,
+                       const Vehicle& vehicle, const Player& player,
+                       const EnemyManager& enemies) const;
 };
 
 } // namespace bombastic

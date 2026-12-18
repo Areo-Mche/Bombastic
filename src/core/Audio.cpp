@@ -21,8 +21,8 @@ namespace {
 
 constexpr int SAMPLE_RATE = 44100;
 constexpr int NUM_BUFFERS = 4;
-constexpr size_t BUFFER_SAMPLES = 1024; // ~23ms تاخیر بسیار پایین و کاملاً روان
-constexpr float MASTER_GAIN = 0.22f;    // ولوم ملایم، نرم و بدون آزار گوش
+constexpr size_t BUFFER_SAMPLES = 1024;
+constexpr float MASTER_GAIN = 0.24f;
 
 } // namespace
 
@@ -44,7 +44,6 @@ bool Audio::init() {
     HWAVEOUT hOut = nullptr;
     MMRESULT res = waveOutOpen(&hOut, WAVE_MAPPER, &wfx, 0, 0, CALLBACK_NULL);
     if (res != MMSYSERR_NOERROR || hOut == nullptr) {
-        // اگر سیستم خروجی صدا نداشت، بازی بدون هیچ مشکلی در حالت بی‌صدا ادامه می‌دهد
         return false;
     }
 
@@ -112,23 +111,23 @@ void Audio::play(SoundId id) {
 
     switch (id) {
         case SoundId::IntroEngine:
-            // غرش بسیار نرم و بم موتور خودرو در صحنه شروع
-            addVoice(WaveType::Triangle, 76.0f, 88.0f, 0.24f, 0.24f, 0.0f, 0.04f);
-            addVoice(WaveType::SoftNoise, 0.0f, 0.0f, 0.22f, 0.08f, 0.0f, 0.04f, 0.05f);
+            // +30% قوی‌تر اما همچنان نرم و گرم
+            addVoice(WaveType::Triangle, 78.0f, 92.0f, 0.26f, 0.34f, 0.0f, 0.04f);
+            addVoice(WaveType::SoftNoise, 0.0f, 0.0f, 0.24f, 0.12f, 0.0f, 0.04f, 0.06f);
             break;
 
         case SoundId::IntroMorph:
-            // افکت علمی-تخیلی نرم تبدیل خودرو به جت Space Shooter
-            addVoice(WaveType::Sine, 190.0f, 620.0f, 1.10f, 0.32f, 0.00f, 0.08f);
-            addVoice(WaveType::Triangle, 285.0f, 930.0f, 1.05f, 0.22f, 0.08f, 0.08f);
-            addVoice(WaveType::Sine, 523.0f, 1046.0f, 0.45f, 0.24f, 0.72f, 0.04f);
+            // +30% قوی‌تر برای حس حماسی تبدیل خودرو به جت
+            addVoice(WaveType::Sine, 190.0f, 650.0f, 1.35f, 0.45f, 0.00f, 0.08f);
+            addVoice(WaveType::Triangle, 285.0f, 960.0f, 1.30f, 0.32f, 0.10f, 0.08f);
+            addVoice(WaveType::Sine, 523.0f, 1046.0f, 0.55f, 0.34f, 0.95f, 0.04f);
             break;
 
         case SoundId::IntroLaunch:
-            // افکت پرواز عمودی جت به آسمان (نویز فیلترشده نرم + آکورد صعودی)
-            addVoice(WaveType::SoftNoise, 0.0f, 0.0f, 1.45f, 0.38f, 0.00f, 0.12f, 0.14f);
-            addVoice(WaveType::Triangle, 140.0f, 540.0f, 1.15f, 0.26f, 0.00f, 0.08f);
-            addVoice(WaveType::Sine, 440.0f, 880.0f, 0.65f, 0.22f, 0.18f, 0.05f);
+            // +30% قوی‌تر برای اوج‌گیری جت به آسمان
+            addVoice(WaveType::SoftNoise, 0.0f, 0.0f, 1.85f, 0.52f, 0.00f, 0.12f, 0.15f);
+            addVoice(WaveType::Triangle, 145.0f, 580.0f, 1.45f, 0.38f, 0.00f, 0.08f);
+            addVoice(WaveType::Sine, 440.0f, 880.0f, 0.80f, 0.32f, 0.22f, 0.05f);
             break;
 
         case SoundId::MenuMove:
@@ -141,7 +140,6 @@ void Audio::play(SoundId id) {
             break;
 
         case SoundId::Jump:
-            // پرش نرم ماریو بدون تیز بودن
             addVoice(WaveType::Sine, 280.0f, 640.0f, 0.14f, 0.30f, 0.0f, 0.008f);
             break;
 
@@ -174,7 +172,6 @@ void Audio::play(SoundId id) {
             break;
 
         case SoundId::ShootLv4:
-            // شلیک پلاسمای سنگین و عمیق
             addVoice(WaveType::Sine, 380.0f, 110.0f, 0.190f, 0.34f, 0.0f, 0.008f);
             addVoice(WaveType::Triangle, 540.0f, 220.0f, 0.140f, 0.20f, 0.0f, 0.008f);
             break;
@@ -194,7 +191,6 @@ void Audio::play(SoundId id) {
             break;
 
         case SoundId::Coin:
-            // زنگوله دو نتی کلاسیک و کریستالی سکه
             addVoice(WaveType::Sine, 987.8f, 987.8f, 0.07f, 0.26f, 0.00f, 0.005f);
             addVoice(WaveType::Sine, 1318.5f, 1318.5f, 0.18f, 0.26f, 0.06f, 0.006f);
             break;
@@ -210,7 +206,6 @@ void Audio::play(SoundId id) {
             break;
 
         case SoundId::WeaponUp:
-            // آرپژ صعودی خوش‌صدا برای ارتقای سلاح
             addVoice(WaveType::Sine, 523.2f, 523.2f, 0.08f, 0.26f, 0.00f, 0.006f);
             addVoice(WaveType::Sine, 659.2f, 659.2f, 0.08f, 0.26f, 0.06f, 0.006f);
             addVoice(WaveType::Sine, 783.9f, 783.9f, 0.08f, 0.26f, 0.12f, 0.006f);
@@ -306,7 +301,6 @@ void Audio::mixBuffer(int16_t* outSamples, size_t sampleCount) {
             }
 
             float t = v.elapsed / v.duration;
-            // پوش نرم (Attack خطی + Decay نمایی نرم برای حذف کامل تق‌تق)
             float env = 1.0f;
             if (v.elapsed < v.attack) {
                 env = v.elapsed / std::max(0.001f, v.attack);
@@ -329,7 +323,6 @@ void Audio::mixBuffer(int16_t* outSamples, size_t sampleCount) {
                 if (v.type == WaveType::Sine) {
                     sample = std::sin(v.phase);
                 } else {
-                    // موج مثلثی نرم و گرم
                     float norm = v.phase / (2.0f * PI);
                     sample = 1.0f - 4.0f * std::abs(norm - 0.5f);
                 }
@@ -339,7 +332,6 @@ void Audio::mixBuffer(int16_t* outSamples, size_t sampleCount) {
             v.elapsed += dt;
         }
 
-        // محدودکننده نرم tanh تا حتی هنگام انفجارهای هم‌زمان صدا هرگز دیستورت نشود
         float limited = std::tanh(mix * MASTER_GAIN);
         outSamples[i] = static_cast<int16_t>(limited * 32000.0f);
     }

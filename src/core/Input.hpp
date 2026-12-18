@@ -15,6 +15,7 @@ enum class Key : size_t {
     B,
     P,
     M,
+    Q,
     J,
     Space,
     Enter,

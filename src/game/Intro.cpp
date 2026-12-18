@@ -17,36 +17,31 @@ void IntroScene::reset() {
 bool IntroScene::update(float dt, Audio& audio) {
     timer_ += dt;
 
-    // ۱. صدای نرم و ریتمیک موتور در طول رانندگی (۰ تا ۲.۸۵ ثانیه)
     if (timer_ < DRIVE_END_T - 0.15f) {
         engineSoundTimer_ -= dt;
         if (engineSoundTimer_ <= 0.0f) {
-            engineSoundTimer_ = 0.28f;
+            engineSoundTimer_ = 0.27f;
             audio.play(SoundId::IntroEngine);
         }
     }
 
-    // ۲. صدای تبدیل شدن ماشین به جت Space Shooter در نقطه ۷۵٪ مسیر
     if (timer_ >= DRIVE_END_T && !playedMorphSound_) {
         playedMorphSound_ = true;
         audio.play(SoundId::IntroMorph);
     }
 
-    // ۳. صدای استارت پس‌سوز و پرواز عمودی جت به سمت بالا
     if (timer_ >= MORPH_END_T && !playedLaunchSound_) {
         playedLaunchSound_ = true;
         audio.play(SoundId::IntroLaunch);
     }
 
-    // تولید ذرات انرژی تبدیل و شعله‌های پس‌سوز (در مختصات نرمالایز ۰..۱)
-    if (timer_ >= DRIVE_END_T && timer_ < TOTAL_TIME_T - 0.4f) {
+    if (timer_ >= DRIVE_END_T && timer_ < TOTAL_TIME_T - 0.45f) {
         rng_ = rng_ * 1664525u + 1013904223u;
         float r1 = static_cast<float>((rng_ >> 8) & 0xFF) / 255.0f;
         rng_ = rng_ * 1664525u + 1013904223u;
         float r2 = static_cast<float>((rng_ >> 8) & 0xFF) / 255.0f;
 
         if (timer_ < MORPH_END_T) {
-            // جرقه و بیت‌های ۰ و ۱ دور خودرو در حال لرزش و تبدیل
             float ang = r1 * 2.0f * PI;
             float spd = 0.14f + r2 * 0.20f;
             sparks_.push_back({
@@ -54,21 +49,20 @@ bool IntroScene::update(float dt, Audio& audio) {
                 0.72f + std::sin(ang) * 0.05f,
                 std::cos(ang) * spd,
                 std::sin(ang) * spd,
-                0.45f,
+                0.50f,
                 (r1 > 0.5f) ? '1' : '0',
                 (r2 > 0.5f) ? Palette::NeonCyan : Palette::NeonMagenta
             });
         } else {
-            // دنباله آتشین و باینری زیر موتور جت حین صعود عمودی
-            float lt = clampVal((timer_ - MORPH_END_T) / (TOTAL_TIME_T - MORPH_END_T - 0.6f), 0.0f, 1.0f);
-            float jetNormY = 0.70f - (lt * lt * 1.15f);
+            float lt = clampVal((timer_ - MORPH_END_T) / 2.20f, 0.0f, 1.0f);
+            float jetNormY = 0.70f - (lt * lt * 1.18f);
             if (jetNormY > -0.15f) {
                 sparks_.push_back({
                     0.75f + (r1 - 0.5f) * 0.045f,
                     jetNormY + 0.08f,
                     (r1 - 0.5f) * 0.05f,
-                    0.32f + r2 * 0.25f,
-                    0.60f,
+                    0.30f + r2 * 0.24f,
+                    0.65f,
                     (r2 > 0.55f) ? '1' : ((r2 > 0.25f) ? '0' : '|'),
                     (r1 > 0.6f) ? Palette::NeonYellow : ((r1 > 0.3f) ? Palette::NeonOrange : Palette::NeonCyan)
                 });
@@ -92,16 +86,11 @@ void IntroScene::drawIntroRover(Renderer& renderer, int cx, int groundY, float w
     const Color bodyBg = morphGlow ? Palette::NeonCyan : Palette::RoverBody;
     const Color darkBg = morphGlow ? Color{20, 95, 130} : Palette::RoverDark;
     const Color bodyFg = morphGlow ? Palette::White : Palette::NeonOrange;
-
-    // بدنه کامل، دقیق و خوانای Rover-01 با ماریو داخل کابین (کاملاً روی خط زمین)
     const int yBase = groundY - 3;
 
-    // ردیف سقف + پایه برجک
     renderer.drawText(cx - 2, yBase - 4, "[===]", Palette::NeonCyan, Palette::RoverMetal, true, false);
-    // لوله برجک
     renderer.drawText(cx + 3, yBase - 4, "====>", Palette::NeonYellow, Color{24, 34, 54}, true, false);
 
-    // کابین + ماریو داخل ماشین
     renderer.putCell(cx - 5, yBase - 3, '/', Palette::White, darkBg, true, false);
     renderer.drawText(cx - 4, yBase - 3, " ", Palette::White, Color{20, 26, 42}, false, false);
     renderer.drawText(cx - 3, yBase - 3, "/=M=\\", Palette::White, Palette::MarioRed, true, false);
@@ -114,19 +103,16 @@ void IntroScene::drawIntroRover(Renderer& renderer, int cx, int groundY, float w
     renderer.drawText(cx + 2, yBase - 2, "  ", Palette::White, Color{20, 26, 42}, false, false);
     renderer.putCell(cx + 4, yBase - 2, '\\', Palette::NeonCyan, Color{36, 72, 108}, true, false);
 
-    // بدنه اصلی، کاپوت، پلاک 01 و چراغ جلو/عقب
     renderer.putCell(cx - 8, yBase - 1, '[', Palette::NeonYellow, Palette::MarioRed, true, false);
     renderer.drawText(cx - 7, yBase - 1, "###===01===###", bodyFg, bodyBg, true, false);
     renderer.putCell(cx + 7, yBase - 1, '>', Palette::White, Palette::NeonYellow, true, false);
 
     renderer.drawText(cx - 8, yBase, "[===ROVER-01===]", Palette::White, Palette::RoverMetal, true, false);
 
-    // نور چراغ جلو روی جاده
     if (!morphGlow) {
         renderer.drawTextOverlay(cx + 8, yBase - 1, "====---..", Palette::NeonYellow, false, false);
     }
 
-    // دو تایر درشت و چرخان (دقیقاً روی سطح زمین)
     const char rim[4] = {'+', 'x', '*', 'O'};
     char core = rim[static_cast<int>(std::floor(wheelPhase)) & 3];
     const int wheelOffsets[2] = {-5, +4};
@@ -148,21 +134,17 @@ void IntroScene::drawSpaceJet(Renderer& renderer, int cx, int cy, bool igniteThr
     const Color hullBg{42, 92, 165};
     const Color tipCol = Palette::NeonCyan;
 
-    // دماغه تیز رو به بالا (جت کلاسیک Space Shooter)
     renderer.drawTextOverlay(cx,     cy - 5, "^",         Palette::White, true, false);
     renderer.drawText       (cx - 1, cy - 4, "/^\\",      tipCol, hullBg, true, false);
     renderer.drawText       (cx - 2, cy - 3, "/=|=\\",    Palette::White, hullBg, true, false);
-    // کابین شیشه‌ای با کلاه قرمز ماریو داخل جت!
     renderer.putCell        (cx - 3, cy - 2, '/',         tipCol, wingBg, true, false);
     renderer.drawText       (cx - 2, cy - 2, "[M]",       Palette::White, Palette::MarioRed, true, false);
     renderer.drawText       (cx + 1, cy - 2, "=\\",       tipCol, wingBg, true, false);
-    // بال‌های پهن جت جنگنده + توپ‌های لیزری دو طرف بال
     renderer.drawText       (cx - 6, cy - 1, "|_/===[01]===\\_|", Palette::NeonCyan, wingBg, true, false);
     renderer.drawText       (cx - 8, cy,     "<===/===####===\\===>", Palette::White, hullBg, true, false);
     renderer.drawText       (cx - 5, cy + 1, "/==[==]==[==]==\\", Palette::NeonOrange, Palette::RoverMetal, true, false);
     renderer.drawText       (cx - 3, cy + 2, "[V]   [V]", Palette::NeonYellow, Color{48, 34, 24}, true, false);
 
-    // شعله‌های پرقدرت پس‌سوز زیر هر دو موتور
     if (igniteThrusters) {
         bool flick = (static_cast<int>(elapsed * 24.0f) % 2) == 0;
         Color f1 = flick ? Palette::White : Palette::NeonYellow;
@@ -177,18 +159,22 @@ void IntroScene::render(Renderer& renderer) const {
     const int w = renderer.width();
     const int h = renderer.height();
 
-    // ۱. آسمان مشکی عمیق و تمیز با ستاره‌های ظریف (آماده‌سازی فضای سینمایی پیش از منو)
-    const Color obsidian{12, 12, 18};
-    renderer.fillRect(0, 0, w, h, ' ', Palette::White, obsidian, false, false);
+    const Color obsidian{10, 12, 20};
+    for (int y = 0; y < h; ++y) {
+        float t = static_cast<float>(y) / static_cast<float>(std::max(1, h - 1));
+        Color rowBg = Color::lerp(obsidian, Color{22, 16, 34}, t);
+        for (int x = 0; x < w; ++x) {
+            renderer.setBg(x, y, rowBg);
+        }
+    }
 
-    for (int i = 0; i < 30; ++i) {
+    for (int i = 0; i < 32; ++i) {
         int sx = (i * 53 + 17) % std::max(1, w);
         int sy = 1 + ((i * 29) % std::max(1, h - 7));
         bool tw = ((static_cast<int>(timer_ * 4.0f) + i) % 6) == 0;
         renderer.putCharOverlay(sx, sy, tw ? '+' : '.', tw ? Palette::NeonCyan : Palette::GrayDark, false, false);
     }
 
-    // ۲. جاده باینری تمیز در پایین صفحه
     const int groundY = h - 5;
     for (int x = 0; x < w; ++x) {
         renderer.putCell(x, groundY, '=', Palette::GrassTop, Palette::GrassBg, true, false);
@@ -199,40 +185,34 @@ void IntroScene::render(Renderer& renderer) const {
         }
     }
 
-    // ۳. محاسبه موقعیت دقیق کاراکتر در سه فاز انیمیشن
     const int targetX = static_cast<int>(std::round(static_cast<float>(w) * 0.75f));
 
     if (timer_ < DRIVE_END_T) {
-        // فاز ۱: حرکت نرم از سمت چپ تا دقیقاً ۷۵٪ عرض صفحه
         float t = clampVal(timer_ / DRIVE_END_T, 0.0f, 1.0f);
-        float eased = 1.0f - std::pow(1.0f - t, 2.2f); // شتاب اولیه و ترمز نرم در نقطه ۷۵٪
+        float eased = 1.0f - std::pow(1.0f - t, 2.2f);
         int rx = static_cast<int>(std::round(lerpf(-10.0f, static_cast<float>(targetX), eased)));
-        drawIntroRover(renderer, rx, groundY, t * 28.0f, false);
+        drawIntroRover(renderer, rx, groundY, t * 34.0f, false);
     } else if (timer_ < MORPH_END_T) {
-        // فاز ۲: لرزش ناگهانی در ۷۵٪ مسیر + موج انرژی + تبدیل شدن به جت Space Shooter
         float mt = (timer_ - DRIVE_END_T) / (MORPH_END_T - DRIVE_END_T);
         int amp = (mt < 0.65f) ? 2 : 1;
         int jx = static_cast<int>(std::round(std::sin(timer_ * 75.0f) * amp));
         int jy = static_cast<int>(std::round(std::cos(timer_ * 63.0f) * (amp > 1 ? 1.0f : 0.5f)));
 
         bool glowPulse = (static_cast<int>(timer_ * 20.0f) % 2) == 0;
-
-        // هاله انرژی تبدیل دور نقطه ۷۵٪
-        float ringR = 2.0f + mt * 4.5f;
+        float ringR = 2.0f + mt * 5.0f;
         renderer.drawCircle(targetX, groundY - 4, ringR, glowPulse ? '1' : '0', Palette::NeonCyan, true);
 
-        if (mt < 0.58f) {
+        if (mt < 0.56f) {
             drawIntroRover(renderer, targetX + jx, groundY + jy, 0.0f, glowPulse);
         } else {
-            drawSpaceJet(renderer, targetX + jx, groundY - 5 + jy, mt > 0.78f, timer_);
+            drawSpaceJet(renderer, targetX + jx, groundY - 5 + jy, mt > 0.76f, timer_);
         }
 
-        std::string status = (mt < 0.58f) ? "[ TRANSFORMING: ROVER-01 -> HYPER JET ]" : "[ HYPER JET ONLINE! ]";
+        std::string status = (mt < 0.56f) ? "[ TRANSFORMING: ROVER-01 -> HYPER JET ]" : "[ HYPER JET ONLINE! ]";
         renderer.drawTextOverlay(std::max(1, (w - static_cast<int>(status.size())) / 2),
                                  3, status, Palette::NeonCyan, true, true);
     } else {
-        // فاز ۳: پرواز قدرتمند عمودی جت به سمت بالای صفحه (مطابق فلش عمودی طرح شما)
-        float lt = clampVal((timer_ - MORPH_END_T) / (TOTAL_TIME_T - MORPH_END_T - 0.55f), 0.0f, 1.0f);
+        float lt = clampVal((timer_ - MORPH_END_T) / 2.20f, 0.0f, 1.0f);
         float startY = static_cast<float>(groundY - 5);
         float jetY = startY - (lt * lt * static_cast<float>(h + 12));
         int jx = (lt < 0.35f) ? static_cast<int>(std::round(std::sin(timer_ * 80.0f))) : 0;
@@ -241,14 +221,13 @@ void IntroScene::render(Renderer& renderer) const {
             drawSpaceJet(renderer, targetX + jx, static_cast<int>(std::round(jetY)), true, timer_);
         }
 
-        if (lt > 0.35f) {
+        if (lt > 0.30f) {
             std::string title = "B O M B A S T I C";
             int tx = std::max(0, (w - static_cast<int>(title.size())) / 2);
             renderer.drawTextOverlay(tx, h / 2 - 1, title, Palette::NeonGreen, true, true);
         }
     }
 
-    // ۴. رندر ذرات تبدیل و دنباله آتشین جت
     for (const auto& s : sparks_) {
         int sx = static_cast<int>(std::round(s.x * static_cast<float>(w)));
         int sy = static_cast<int>(std::round(s.y * static_cast<float>(h)));
@@ -257,7 +236,6 @@ void IntroScene::render(Renderer& renderer) const {
         }
     }
 
-    // راهنمای ظریف رد کردن انیمیشن
     std::string skip = "[SPACE / ENTER: SKIP INTRO]";
     renderer.drawTextOverlay(std::max(1, w - static_cast<int>(skip.size()) - 2), h - 1, skip, Palette::GrayDim, false, true);
 }

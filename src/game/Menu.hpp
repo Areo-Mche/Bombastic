@@ -11,7 +11,7 @@ namespace bombastic {
 class Menu {
 public:
     void renderMain(Renderer& renderer, int selectedIdx, float elapsed,
-                    bool soundEnabled, bool logoAnimEnabled) const;
+                    bool soundEnabled, int bestScore) const;
     void renderControls(Renderer& renderer) const;
     void renderLeaderboard(Renderer& renderer, const std::vector<ScoreEntry>& scores) const;
     void renderPause(Renderer& renderer, int selectedIdx, bool soundEnabled) const;

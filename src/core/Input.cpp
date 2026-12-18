@@ -25,6 +25,7 @@ int Input::toVirtualKey(Key k) {
         case Key::B:      return 'B';
         case Key::P:      return 'P';
         case Key::M:      return 'M';
+        case Key::Q:      return 'Q';
         case Key::J:      return 'J';
         case Key::Space:  return VK_SPACE;
         case Key::Enter:  return VK_RETURN;

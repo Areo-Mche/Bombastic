@@ -68,6 +68,7 @@ public:
     float bossHpRatio() const;
     float bossArenaBarrierX() const { return bossActive_ ? bossArenaMaxX_ : 1e9f; }
     float nextBossDistance() const { return nextBossX_; }
+    const std::vector<Enemy>& enemies() const { return enemies_; }
 
 private:
     void spawnWaveAt(float x, const Terrain& terrain);
@@ -78,7 +79,7 @@ private:
 
     int seed_ = 42;
     float nextSpawnX_ = 38.0f;
-    float nextBossX_ = 1000.0f; // دقیقاً مطابق سناریو: مینی‌باس هر ۱۰۰۰ متر
+    float nextBossX_ = 1000.0f;
     int bossCount_ = 0;
     bool bossActive_ = false;
     float bossArenaMaxX_ = 1e9f;

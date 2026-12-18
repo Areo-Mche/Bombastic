@@ -63,7 +63,6 @@ private:
     AppState state_ = AppState::Intro;
     int menuSelection_ = 0;
     int pauseSelection_ = 0;
-    bool logoAnimEnabled_ = true;
 
     float aimAngle_ = 0.08f;
     float elapsed_ = 0.0f;
@@ -77,7 +76,6 @@ private:
     float comboTimer_ = 0.0f;
     float outOfFuelTimer_ = 10.0f;
 
-    // تایمرهای کنترل نرخ پخش صداهای پیوسته تا هرگز شلوغ یا آزاردهنده نشوند
     float engineAudioTimer_ = 0.0f;
     float laserAudioTimer_ = 0.0f;
     float repairAudioTimer_ = 0.0f;

@@ -46,8 +46,18 @@ struct Vec2 {
         return {x / len, y / len};
     }
 
+    Vec2 rotated(float radians) const {
+        float c = std::cos(radians);
+        float s = std::sin(radians);
+        return {x * c - y * s, x * s + y * c};
+    }
+
     static float dot(const Vec2& a, const Vec2& b) {
         return a.x * b.x + a.y * b.y;
+    }
+
+    static float cross(const Vec2& a, const Vec2& b) {
+        return a.x * b.y - a.y * b.x;
     }
 };
 
@@ -88,7 +98,8 @@ struct Color {
 namespace Palette {
     constexpr Color SkyDark       {  9,  12,  24};
     constexpr Color SkyDeep       { 14,  19,  38};
-    constexpr Color HudBg         { 18,  22,  36};
+    constexpr Color MountainFar   { 20,  28,  52};
+    constexpr Color HudBg         { 16,  20,  34};
     constexpr Color HudBorder     { 48,  64, 102};
 
     constexpr Color White         {235, 242, 255};
@@ -103,13 +114,16 @@ namespace Palette {
     constexpr Color NeonOrange    {255, 130,  35};
     constexpr Color NeonRed       {255,  55,  75};
 
-    constexpr Color SoilTop       { 40, 210, 115};
-    constexpr Color SoilBody      { 20,  95,  65};
-    constexpr Color SoilDeep      { 12,  45,  38};
+    constexpr Color SoilTop       { 48, 225, 125};
+    constexpr Color SoilSurfaceBg { 15,  42,  35};
+    constexpr Color SoilBody      { 24, 115,  78};
+    constexpr Color SoilDeep      { 14,  54,  44};
+    constexpr Color VoidGlow      {165,  25,  95};
+    constexpr Color VoidBg        { 26,   8,  22};
 }
 
 enum class RenderMode {
-    Hybrid,      // پس‌زمینه و بافت زمین 0/1 + کاراکترها و افکت‌های ASCII دقیق
+    Hybrid,      // بافت زمین و پس‌زمینه 0/1 + کاراکترها و افکت‌های ASCII دقیق
     PureBinary   // کل دنیای بازی صرفاً با کاراکترهای 0 و 1 و سایه‌زنی رنگی
 };
 
@@ -118,7 +132,7 @@ struct Cell {
     Color fg = Palette::White;
     Color bg = Palette::SkyDark;
     bool bold = false;
-    bool isUiText = false; // در حالت PureBinary متن‌های HUD همچنان خوانا می‌مانند
+    bool isUiText = false;
 
     bool operator==(const Cell& o) const {
         return ch == o.ch && fg == o.fg && bg == o.bg && bold == o.bold;
@@ -132,8 +146,88 @@ namespace Config {
     constexpr int TARGET_FPS = 60;
     constexpr float FIXED_DT = 1.0f / static_cast<float>(TARGET_FPS);
     constexpr float MAX_FRAME_DT = 0.05f;
+    constexpr int HUD_HEIGHT = 3;
+    constexpr float GRAVITY = 22.0f;         // شتاب گرانش (متر بر مجذور ثانیه)
+    constexpr float CELLS_PER_METER_X = 4.0f; // نسبت عرض به ارتفاع سلول ترمینال ~ 1:2
+    constexpr float CELLS_PER_METER_Y = 2.0f;
     constexpr const char* GAME_TITLE = "BOMBASTIC";
     constexpr const char* SAVE_FILE = "data/bombastic_scores.dat";
 }
+
+// دوربین ۲بعدی نرم با پیش‌بینی حرکت و لرزش صفحه (Screen Shake)
+struct Camera {
+    float x = 0.0f;
+    float y = 1.5f;
+    float scaleX = Config::CELLS_PER_METER_X;
+    float scaleY = Config::CELLS_PER_METER_Y;
+    float anchorXRatio = 0.32f; // قرارگیری خودرو در یک‌سوم چپ صفحه برای دید عالی جلو
+    float anchorYRatio = 0.64f;
+
+    float shakeTimer = 0.0f;
+    float shakeIntensity = 0.0f;
+    float shakeOffsetX = 0.0f;
+    float shakeOffsetY = 0.0f;
+    uint32_t shakeSeed = 1337u;
+
+    void reset(Vec2 target) {
+        x = target.x + 2.0f;
+        y = target.y + 1.0f;
+        shakeTimer = 0.0f;
+        shakeIntensity = 0.0f;
+        shakeOffsetX = 0.0f;
+        shakeOffsetY = 0.0f;
+    }
+
+    void addShake(float intensity, float duration) {
+        if (intensity > shakeIntensity) shakeIntensity = intensity;
+        if (duration > shakeTimer) shakeTimer = duration;
+    }
+
+    void update(Vec2 targetPos, Vec2 targetVel, float dt) {
+        float lookAheadX = clampVal(targetVel.x * 0.30f, -2.5f, 6.0f);
+        float goalX = targetPos.x + lookAheadX;
+        float goalY = targetPos.y + 1.1f + clampVal(targetVel.y * 0.08f, -1.2f, 2.0f);
+
+        float smoothX = 1.0f - std::exp(-6.5f * dt);
+        float smoothY = 1.0f - std::exp(-4.5f * dt);
+
+        x += (goalX - x) * smoothX;
+        y += (goalY - y) * smoothY;
+
+        if (shakeTimer > 0.0f) {
+            shakeTimer = std::max(0.0f, shakeTimer - dt);
+            shakeSeed = shakeSeed * 1664525u + 1013904223u;
+            float rx = (static_cast<float>((shakeSeed >> 8) & 0xFF) / 127.5f) - 1.0f;
+            shakeSeed = shakeSeed * 1664525u + 1013904223u;
+            float ry = (static_cast<float>((shakeSeed >> 8) & 0xFF) / 127.5f) - 1.0f;
+
+            float fade = clampVal(shakeTimer * 4.0f, 0.0f, 1.0f);
+            shakeOffsetX = rx * shakeIntensity * fade;
+            shakeOffsetY = ry * shakeIntensity * 0.6f * fade;
+            if (shakeTimer <= 0.0f) {
+                shakeIntensity = 0.0f;
+                shakeOffsetX = 0.0f;
+                shakeOffsetY = 0.0f;
+            }
+        }
+    }
+
+    // تبدیل مختصات جهان (Y به سمت بالا) به مختصات سلول ترمینال (Y به سمت پایین)
+    void worldToScreen(Vec2 worldPos, int screenW, int screenH, int& sx, int& sy) const {
+        float playH = static_cast<float>(std::max(1, screenH - Config::HUD_HEIGHT));
+        float fx = (worldPos.x - x) * scaleX + static_cast<float>(screenW) * anchorXRatio + shakeOffsetX;
+        float fy = static_cast<float>(Config::HUD_HEIGHT) + playH * anchorYRatio
+                   - (worldPos.y - y) * scaleY + shakeOffsetY;
+        sx = static_cast<int>(std::round(fx));
+        sy = static_cast<int>(std::round(fy));
+    }
+
+    Vec2 screenToWorld(int sx, int sy, int screenW, int screenH) const {
+        float playH = static_cast<float>(std::max(1, screenH - Config::HUD_HEIGHT));
+        float wx = x + (static_cast<float>(sx) - static_cast<float>(screenW) * anchorXRatio) / scaleX;
+        float wy = y + (static_cast<float>(Config::HUD_HEIGHT) + playH * anchorYRatio - static_cast<float>(sy)) / scaleY;
+        return {wx, wy};
+    }
+};
 
 } // namespace bombastic
